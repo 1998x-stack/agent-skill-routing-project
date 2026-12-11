@@ -24,6 +24,7 @@ jobs:
       - run: pytest -q
       - run: |
           routing diagnose --help
+          routing rewrite --help
           routing validate-catalog
           routing seed --db artifacts/ci.sqlite
           routing freeze --limit 6 --repeat 1 --snapshot artifacts/ci-snapshot.json
@@ -36,3 +37,5 @@ jobs:
           if routing run --live --query 'test'; then exit 1; fi
           if routing replay --live --limit 6 --repeat 1 --snapshot artifacts/ci-snapshot.json --output artifacts/ci-live; then exit 1; fi
           test ! -e artifacts/ci-live
+          if routing rewrite --live --run-dir missing --diagnosis-dir missing --output artifacts/ci-rewrite; then exit 1; fi
+          test ! -e artifacts/ci-rewrite
