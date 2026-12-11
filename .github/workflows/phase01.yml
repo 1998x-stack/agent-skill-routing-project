@@ -23,6 +23,7 @@ jobs:
       - run: ruff check src tests
       - run: pytest -q
       - run: |
+          routing diagnose --help
           routing validate-catalog
           routing seed --db artifacts/ci.sqlite
           routing freeze --limit 6 --repeat 1 --snapshot artifacts/ci-snapshot.json

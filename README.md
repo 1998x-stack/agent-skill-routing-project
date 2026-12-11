@@ -6,7 +6,7 @@
 
 ## Current status / 当前状态
 
-**Phase 02 first-route replay implemented and offline-tested — live acceptance pending.** 已实现六个业务 Skill、SQLite 沙箱、DeepSeek 工具调用循环、业务权限、轨迹和基线 CLI。离线测试与真实模型结果分别记录。原文 31/34（91.18%）不是本仓库成绩。
+**Phase 03 evidence-linked error diagnosis implemented and offline-tested — live acceptance pending.** 已实现六个业务 Skill、SQLite 沙箱、DeepSeek 工具调用循环、业务权限、轨迹和基线 CLI。离线测试与真实模型结果分别记录。原文 31/34（91.18%）不是本仓库成绩。
 
 ## Why this project?
 
@@ -105,3 +105,13 @@ uv run routing replay --live --snapshot artifacts/dev-v1.json --output artifacts
 ```
 
 Freeze captures the initial descriptions and environment; optional description-only overlay produces a new candidate hash, not a new environment hash. CLI requires matching dataset and repeat/limit settings. Compare full mode and replay with the same snapshot and budgets. See [docs/PHASE02.md](docs/PHASE02.md).
+
+## Phase 03 — diagnose observed routing errors
+
+```sh
+uv run routing diagnose --run-dir artifacts/replay-v1 --output artifacts/diagnosis-v1
+# Optional live DeepSeek competing hypotheses (requires real key):
+uv run routing diagnose --live --run-dir artifacts/replay-v1 --output artifacts/diagnosis-live-v1
+```
+
+Requires an actual Phase 02 first-route bundle for development cases, not a synthetic score. Verify trace and manifest hashes; analyze directed confusion, repeated misses, instability, and excluded runs. Generate bounded evidence packs and competing hypotheses without changing SKILL.md. See [Phase 03 runbook](docs/PHASE03.md).
