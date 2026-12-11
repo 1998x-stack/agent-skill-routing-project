@@ -4,12 +4,13 @@ import json
 import sys
 import uuid
 from pathlib import Path
+
 from skill_routing.domain.store import Store
-from skill_routing.registry.catalog import Catalog
-from skill_routing.runtime.provider import Config, DeepSeek
-from skill_routing.runtime.agent import run_agent
-from skill_routing.trajectory.recorder import Recorder
 from skill_routing.evaluation.baseline import baseline, load_cases
+from skill_routing.registry.catalog import Catalog
+from skill_routing.runtime.agent import run_agent
+from skill_routing.runtime.provider import Config, DeepSeek
+from skill_routing.trajectory.recorder import Recorder
 
 def main(argv=None):
     p=argparse.ArgumentParser(prog="routing")
@@ -81,7 +82,7 @@ def main(argv=None):
                                     args.repeat,args.max_calls)
         print(json.dumps(result,ensure_ascii=False,indent=2))
         return 2 if isinstance(result,dict) and (result.get("status") in ("INFRA_ERROR","BUDGET_LIMIT","partial","INVALID_ARGUMENTS","STEP_LIMIT","INCOMPLETE_RESPONSE")) else 0
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - CLI boundary, fail closed
         # Configuration errors are printed, provider failures are captured in run traces.
         print(f"{type(exc).__name__}: {exc}" if isinstance(exc,ValueError) else type(exc).__name__,file=sys.stderr)
         return 2

@@ -3,9 +3,11 @@ import json
 from collections import Counter
 from hashlib import sha256
 from pathlib import Path
+
 from skill_routing.domain.store import Store, canonical
 from skill_routing.runtime.agent import run_agent
 from skill_routing.trajectory.recorder import Recorder
+
 
 def load_cases(path):
     raw=Path(path).read_bytes()

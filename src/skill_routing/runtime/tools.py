@@ -1,6 +1,8 @@
 """Explicit JSON schemas and allowlisted tool dispatch."""
 from jsonschema import Draft202012Validator, FormatChecker
+
 from skill_routing.domain.store import CHANNELS, REGIONS, STATUSES, canonical
+
 
 def string(**kwargs):
     return {"type":"string",**kwargs}

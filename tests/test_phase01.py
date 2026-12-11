@@ -1,14 +1,16 @@
 import json
 from pathlib import Path
 from types import SimpleNamespace
+
 import pytest
+
 from skill_routing.domain.store import Store
+from skill_routing.evaluation.baseline import baseline, load_cases
 from skill_routing.registry.catalog import Catalog
-from skill_routing.runtime.provider import Config, DeepSeek
 from skill_routing.runtime.agent import run_agent
+from skill_routing.runtime.provider import Config, DeepSeek
 from skill_routing.runtime.tools import Dispatcher
 from skill_routing.trajectory.recorder import Recorder
-from skill_routing.evaluation.baseline import baseline, load_cases
 
 ROOT=Path(__file__).resolve().parents[1]
 

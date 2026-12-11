@@ -1,9 +1,11 @@
 """Progressive disclosure: read only metadata until activate()."""
+import re
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
-import re
+
 import yaml
+
 
 @dataclass(frozen=True)
 class Metadata:

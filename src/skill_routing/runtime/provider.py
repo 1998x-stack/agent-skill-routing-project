@@ -1,7 +1,9 @@
 """Real DeepSeek OpenAI-compatible API adapter, non-thinking only."""
 import os
 from dataclasses import dataclass
+
 from dotenv import load_dotenv
+
 
 @dataclass(frozen=True)
 class Config:

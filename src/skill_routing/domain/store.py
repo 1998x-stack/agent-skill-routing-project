@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -22,7 +22,7 @@ def parse_time(value):
     result = datetime.fromisoformat(value)
     if result.tzinfo is None:
         raise ValueError("timezone required")
-    return result.astimezone(timezone.utc)
+    return result.astimezone(UTC)
 
 
 class Store:
@@ -166,7 +166,7 @@ class Store:
         for offset in range(3):
             day = local.date()+timedelta(days=offset)
             candidate = datetime(day.year,day.month,day.day,hh,mm,tzinfo=tz,fold=0)
-            utc = candidate.astimezone(timezone.utc)
+            utc = candidate.astimezone(UTC)
             back = utc.astimezone(tz)
             if (back.date(),back.hour,back.minute)!=(day,hh,mm):
                 continue

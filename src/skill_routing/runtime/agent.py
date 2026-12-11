@@ -1,6 +1,7 @@
 """Real multi-round agent loop; scripted adapters are tests only."""
 import json
 from dataclasses import asdict
+
 from skill_routing.domain.store import NOW
 from skill_routing.runtime.tools import Dispatcher, definitions
 
@@ -52,7 +53,7 @@ def run_agent(provider,config,catalog,store,messages,recorder,identity="viewer",
             recorder.record("model_response",step=step,**response)
             for key in usage:
                 usage[key]+=(response.get("usage") or {}).get(key,0) or 0
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - infrastructure boundary
             # Avoid recording exception text that could include credentials or response bodies.
             status="INFRA_ERROR"
             recorder.record("infra_error",error_type=type(exc).__name__)
@@ -88,7 +89,7 @@ def run_agent(provider,config,catalog,store,messages,recorder,identity="viewer",
                 if name=="activate_skill":
                     first_status="INVALID_ARGUMENTS"
                     fatal=True
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - infrastructure boundary
                 status="INFRA_ERROR"
                 recorder.record("infra_error",error_type=type(exc).__name__,tool=name)
                 fatal=True
