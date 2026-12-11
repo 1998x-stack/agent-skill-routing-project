@@ -49,3 +49,10 @@ Outputs: cluster-NNN.evidence.json, cluster-NNN.diagnosis.json, diagnosis.json (
 - Model JSON parsing is strict; truncation can cause failed records. No repair/retry in this phase.
 - Dataset split gate relies on development path convention, not a sealed holdout access-control system. Do not expose private data or holdout.
 - Existing dependency lock, human label signoff, live fidelity experiment and PDF upload remain pending.
+
+## Verified offline engineering evidence
+
+- Code commit: `ec87625072ec4aa3322a644120d9b426467a0153`.
+- [GitHub Actions run 48741863243](https://github.com/1998x-stack/agent-skill-routing-project/actions/runs/48741863243): Python 3.11 passed 49 tests in 1.20s; Python 3.12 passed 49 tests in 1.70s. Ruff, diagnose CLI help, prior catalog/seed/freeze/preflight/overlay and fake-key smoke checks passed in both jobs. 34 prior checks plus 15 new diagnosis checks.
+- New test evidence covers marked scripted fixture bundle, conflict counts, distinct-case and majority disagreement, successful control sampling, rejection of test fixtures by production diagnosis, trace/metric/candidate tampering, evidence quote/ID verification, competing hypotheses and scope enforcement, no tools in hypothesis requests, pack hash and development-only gate. No real provider response was used.
+- Acceptance: offline implementation accepted for main, retaining Phase 03 branch. Live replay and hypothesis generation remain blocked by missing real DeepSeek credentials. No causal attribution, measured accuracy, optimization effect or candidate promotion is claimed.
