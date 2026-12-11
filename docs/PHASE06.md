@@ -52,3 +52,9 @@ search.json, plan.json, development-snapshot.json, validation-snapshot.json; gre
 ## Limitations
 
 Real replay, search and validation selection await genuine credentials and actual Phase 05 artifacts. No measured improvements or deployed descriptions. Formal independent search seeds, equal actual spend comparisons, broader mutation strategies, conflicting-text merge, strict token/currency hard limits, crash resume, independent holdout, label review, dependency lock and PDF binary upload remain open. A fresh snapshot is required when code changes. Do not infer model training or parameter updates.
+
+## Verified offline acceptance
+
+- [CI run 48755687977](https://github.com/1998x-stack/agent-skill-routing-project/actions/runs/48755687977), commit `16d031d97a6b3a0f0ad4a61dd205065d3c255b7b`: Python 3.11: 109 passed in 3.03s; Python 3.12: 109 passed in 2.22s. Ruff and CLI smoke checks passed. 15 new tests over Phase 05. Initial fixture import error corrected, then 107 tests passed before two additional tests.
+- Validation requests `validation-deny` and `validation-clarify` were exact duplicates of development requests; replaced only their request text, retaining labels and protection attributes. Validation hash changes; previous validation results cannot be reused. Coarse classes overlap; independent holdout not established.
+- Offline engineering accepted; live search, cost comparison and selection remain unmeasured. No candidate deployed.
