@@ -7,6 +7,9 @@ from pathlib import Path
 
 from skill_routing.domain.store import Store
 from skill_routing.evaluation.baseline import baseline, load_cases
+from skill_routing.evaluation.replay import compare_modes, run_frozen
+from skill_routing.harness.preflight import preflight
+from skill_routing.harness.snapshot import create_snapshot, load_snapshot, save_snapshot, verify_snapshot
 from skill_routing.registry.catalog import Catalog
 from skill_routing.runtime.agent import run_agent
 from skill_routing.runtime.provider import Config, DeepSeek
@@ -37,9 +40,32 @@ def main(argv=None):
     ev.add_argument("--max-calls",type=int,default=100)
     ev.add_argument("--output",default=None)
     ev.add_argument("--live",action="store_true",required=True)
+    for command in ("freeze","preflight","replay"):
+        cmd=sub.add_parser(command)
+        cmd.add_argument("--dataset",default="datasets/development/cases.jsonl")
+        cmd.add_argument("--repeat",type=int,default=3)
+        cmd.add_argument("--limit",type=int)
+        cmd.add_argument("--snapshot",required=True)
+        if command!="freeze":
+            cmd.add_argument("--overlay",type=Path)
+        if command=="replay":
+            cmd.add_argument("--mode",choices=("full","first-route"),default="first-route")
+            cmd.add_argument("--concurrency",type=int,default=8)
+            cmd.add_argument("--max-calls",type=int,default=2000)
+            cmd.add_argument("--output",required=True)
+            cmd.add_argument("--live",action="store_true",required=True)
+    compare=sub.add_parser("compare-modes")
+    compare.add_argument("--full",type=Path,required=True)
+    compare.add_argument("--replay",type=Path,required=True)
+    compare.add_argument("--output",type=Path,required=True)
     args=p.parse_args(argv)
     try:
-        if args.command in ("seed","tick"):
+        if args.command=="compare-modes":
+            result=compare_modes(json.loads(args.full.read_text(encoding="utf-8")),json.loads(args.replay.read_text(encoding="utf-8")))
+            args.output.parent.mkdir(parents=True,exist_ok=True)
+            with args.output.open("x",encoding="utf-8") as handle:
+                json.dump(result,handle,ensure_ascii=False,indent=2)
+        elif args.command in ("seed","tick"):
             path=Path(args.db)
             if args.command=="tick" and not path.is_file():
                 raise ValueError("existing database required")
@@ -57,6 +83,29 @@ def main(argv=None):
             catalog=Catalog(args.skills)
             if args.command=="validate-catalog":
                 result={"skills":[catalog.read(n) for n in catalog.names()],"catalog_hash":catalog.fingerprint()}
+            elif args.command in ("freeze","preflight","replay"):
+                config=Config.from_env()
+                cases,digest=load_cases(args.dataset)
+                if args.limit is not None:
+                    if args.limit<=0:
+                        raise ValueError("positive limit required")
+                    cases=cases[:args.limit]
+                if args.command=="freeze":
+                    result=create_snapshot(catalog,config,cases,digest,args.repeat)
+                    check=preflight(result,catalog,cases)
+                    if check["status"]!="passed":
+                        raise ValueError("preflight failed: "+str(check["problems"]))
+                    save_snapshot(args.snapshot,result)
+                    result={"status":"frozen","environment_hash":result["environment_hash"],"preflight":check,"snapshot":args.snapshot}
+                else:
+                    snapshot=load_snapshot(args.snapshot)
+                    verify_snapshot(snapshot,catalog,config,cases,digest,args.repeat)
+                    overlay=json.loads(args.overlay.read_text(encoding="utf-8")) if args.overlay else None
+                    if args.command=="preflight":
+                        result=preflight(snapshot,catalog,cases,overlay)
+                    else:
+                        result=run_frozen(lambda:DeepSeek(config),config,catalog,snapshot,cases,digest,args.output,
+                                          repeat=args.repeat,concurrency=args.concurrency,max_calls=args.max_calls,mode=args.mode,overlay=overlay)
             else:
                 config=Config.from_env()
                 provider=DeepSeek(config)
@@ -82,7 +131,7 @@ def main(argv=None):
                     result=baseline(provider,config,catalog,cases,digest,args.output or "artifacts/baseline-"+uuid.uuid4().hex,
                                     args.repeat,args.max_calls)
         print(json.dumps(result,ensure_ascii=False,indent=2))
-        return 2 if isinstance(result,dict) and (result.get("status") in ("INFRA_ERROR","BUDGET_LIMIT","partial","INVALID_ARGUMENTS","STEP_LIMIT","INCOMPLETE_RESPONSE")) else 0
+        return 2 if isinstance(result,dict) and (result.get("status") in ("INFRA_ERROR","BUDGET_LIMIT","partial","failed","INVALID_ARGUMENTS","STEP_LIMIT","INCOMPLETE_RESPONSE")) else 0
     except Exception as exc:  # noqa: BLE001 - CLI boundary, fail closed
         # Configuration errors are printed, provider failures are captured in run traces.
         print(f"{type(exc).__name__}: {exc}" if isinstance(exc,ValueError) else type(exc).__name__,file=sys.stderr)
