@@ -1,6 +1,6 @@
 # Phase 04 — Evidence-constrained description rewrite
 
-Status: implementation; CI evidence recorded below after verification. The original Skill sources remain unchanged. No live rewrite, reviewer decision, routing gain or candidate promotion has been measured.
+Status: offline-tested implementation; live acceptance blocked. The original Skill sources remain unchanged. No live rewrite, reviewer decision, routing gain or candidate promotion has been measured.
 
 ## Pipeline
 
@@ -54,3 +54,11 @@ Phase 05 pairs the control and candidates on the same frozen replay environment,
 ## Limitations
 
 Fake key only in repository. Actual replay, diagnosis, writer and reviewer evidence are blocked until a real key and reviewed labels are available. Strict JSON parsing can reject truncated responses. No automatic retries, no guaranteed semantic correctness, no full cost cap beyond bounded calls/output tokens. Independent label review, dependency lock and interview PDF binary upload remain pending.
+
+## Verified offline engineering evidence
+
+- Code commit: `6ceb34934226b27c55926d64f0d71c949bb21a2f`.
+- [GitHub Actions run 48743606832](https://github.com/1998x-stack/agent-skill-routing-project/actions/runs/48743606832): Python 3.11 passed 75 tests in 1.97s; Python 3.12 passed 75 tests in 2.95s. Ruff, rewrite CLI help, catalog, seed, freeze/preflight, and fake-key rejection for run/replay/rewrite passed. Previous 49 checks plus 26 new checks.
+- First run 48743524081 failed import ordering; corrected in code commit above. Rerun successful on both versions.
+- Tests cover deterministic single/joint directions, exact parent and preimage verification, scope equality, duplicate/missing edits, length and control characters, evidence quote validation, atomic baseline-relative overlays and unchanged files, separate writer/reviewer calls, inconsistent or unsupported reviews, plan-only budget, write-once output, rejected and malformed candidates, reconstructed diagnosis and tampering. Scripted test data and transport doubles are not live model observations.
+- Acceptance: offline implementation eligible for main; live replay/diagnosis/rewrite/review and regression remain blocked pending valid credentials. No candidate promoted, no source descriptions altered, no measured improvement.
