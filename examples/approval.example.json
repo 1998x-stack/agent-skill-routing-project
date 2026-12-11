@@ -1,0 +1,15 @@
+[
+  {
+    "tool": "update_order_status",
+    "arguments": {
+      "objects": [
+        {
+          "id": "O-102",
+          "version": 1
+        }
+      ],
+      "target_status": "completed",
+      "idempotency_key": "action-demo-1"
+    }
+  }
+]
