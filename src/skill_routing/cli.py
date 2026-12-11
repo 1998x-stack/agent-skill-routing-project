@@ -21,6 +21,8 @@ from skill_routing.optimizer.pipeline import rewrite
 from skill_routing.registry.catalog import Catalog
 from skill_routing.runtime.agent import run_agent
 from skill_routing.runtime.provider import Config, DeepSeek
+from skill_routing.search.budget import Limits
+from skill_routing.search.pipeline import search
 from skill_routing.trajectory.recorder import Recorder
 
 
@@ -95,6 +97,23 @@ def main(argv=None):
             cmd.add_argument("--max-candidates",type=int,default=8)
         else:
             cmd.add_argument("--joint-arm",required=True)
+    search_cmd=sub.add_parser("search")
+    search_cmd.add_argument("--run-dir",type=Path,required=True)
+    search_cmd.add_argument("--diagnosis-dir",type=Path,required=True)
+    search_cmd.add_argument("--rewrite-dir",type=Path,required=True)
+    search_cmd.add_argument("--regression-dir",type=Path,required=True)
+    search_cmd.add_argument("--dataset",default="datasets/development/cases.jsonl")
+    search_cmd.add_argument("--validation-dataset",default="datasets/validation/cases.jsonl")
+    search_cmd.add_argument("--output",type=Path,required=True)
+    search_cmd.add_argument("--max-candidates",type=int,default=8)
+    search_cmd.add_argument("--max-calls",type=int,default=30000)
+    search_cmd.add_argument("--max-tokens",type=int,default=2000000)
+    search_cmd.add_argument("--max-seconds",type=float,default=1800)
+    search_cmd.add_argument("--max-cost-usd",type=float,default=20)
+    search_cmd.add_argument("--input-per-million",type=float)
+    search_cmd.add_argument("--output-per-million",type=float)
+    search_cmd.add_argument("--concurrency",type=int,default=4)
+    search_cmd.add_argument("--live",action="store_true",help="Run both strategies; price estimates required")
     args=p.parse_args(argv)
     try:
         if args.command=="compare-modes":
@@ -120,6 +139,16 @@ def main(argv=None):
             catalog=Catalog(args.skills)
             if args.command=="validate-catalog":
                 result={"skills":[catalog.read(n) for n in catalog.names()],"catalog_hash":catalog.fingerprint()}
+            elif args.command=="search":
+                config=Config.from_env()
+                if args.live and (args.input_per_million is None or args.output_per_million is None):
+                    raise ValueError("provide input/output price estimates per million tokens for live search")
+                limits=Limits(args.max_calls,args.max_candidates,args.max_tokens,args.max_seconds,args.max_cost_usd,
+                              args.input_per_million if args.input_per_million is not None else 0.2,
+                              args.output_per_million if args.output_per_million is not None else 0.8)
+                result=search(args.run_dir,args.diagnosis_dir,args.rewrite_dir,args.regression_dir,args.dataset,
+                              args.validation_dataset,catalog,config,args.output,limits=limits,concurrency=args.concurrency,
+                              factory=(lambda:DeepSeek(config)) if args.live else None)
             elif args.command in ("regress","ablate"):
                 config=Config.from_env()
                 factory=(lambda:DeepSeek(config)) if args.live else None

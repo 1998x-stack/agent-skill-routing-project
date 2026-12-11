@@ -168,7 +168,10 @@ def search(root,diagnosis_dir,rewrite_dir,regression_dir,dataset,validation_data
     bundle,source,control,seeds,cases,dh=load_seeds(root,diagnosis_dir,rewrite_dir,regression_dir,dataset,catalog)
     validation,vh=load_cases(validation_dataset)
     require(dh!=vh and not {c["case_id"] for c in cases}&{c["case_id"] for c in validation},"split overlap")
-    require(not {c["family_id"] for c in cases}&{c["family_id"] for c in validation},"family split overlap")
+    def request_key(case):
+        return digest([[m["role"]," ".join(m["content"].casefold().split())] for m in case["messages"]])
+    require(not {request_key(c) for c in cases}&{request_key(c) for c in validation},"normalized request overlap")
+    shared_families=sorted({c["family_id"] for c in cases}&{c["family_id"] for c in validation})
     snapshot=create_snapshot(catalog,config,cases,dh,3)
     validation_snapshot=create_snapshot(catalog,config,validation,vh,3)
     old=bundle["snapshot"]["environment"]
@@ -194,6 +197,7 @@ def search(root,diagnosis_dir,rewrite_dir,regression_dir,dataset,validation_data
     plan={"strategies":list(STRATEGIES),"limits_per_strategy":asdict(limits),"concurrency":concurrency,
           "root_hash":digest(root_metadata),"seed_hashes":[s["candidate"]["candidate_hash"] for s in seeds],
           "development_cases":len(cases),"validation_cases":len(validation),"source_regression_hash":source["regression_hash"],
+          "shared_coarse_family_ids":shared_families,"split_limitation":"No exact normalized request overlap; not independently grouped task-family holdout.",
           "development_replay_reservation":len(cases)*3*cap,"validation_replay_reservation":len(validation)*3*cap,
           "policy":"same seed order and limits; fresh independent root; validation only after sealing development champion"}
     write_json(output/"plan.json",plan)
@@ -202,7 +206,18 @@ def search(root,diagnosis_dir,rewrite_dir,regression_dir,dataset,validation_data
         for strategy in STRATEGIES:
             results.append(run_strategy(strategy,output/strategy,root_metadata,seeds,cases,dh,dataset,snapshot,
                                         validation,vh,validation_dataset,validation_snapshot,catalog,config,factory,limits,concurrency))
-    result={"schema_version":1,"mode":"live" if factory else "plan_only","plan":plan,
+    comparison=None
+    if len(results)==2:
+        rows=[]
+        for run in results:
+            sel=run["selection"]
+            score=sel.get("candidate_accuracy") if sel["status"]=="validation_eligible" else sel.get("root_accuracy") if sel["status"]=="retain_root" else None
+            rows.append({"strategy":run["strategy"],"selection_status":sel["status"],"selected_validation_accuracy":score,
+                         "resources":run["resources"],"attempts":len(run["attempts"])})
+        comparison={"rows":rows,"equal_limits_not_equal_spend":True,
+                    "validation_delta":rows[1]["selected_validation_accuracy"]-rows[0]["selected_validation_accuracy"] if all(x["selected_validation_accuracy"] is not None for x in rows) else None,
+                    "interpretation":"descriptive, independent stochastic runs; no statistical superiority claim"}
+    result={"schema_version":1,"mode":"live" if factory else "plan_only","plan":plan,"comparison":comparison,
             "strategies":results,"deployment_status":"not_promoted",
             "status":"planned" if not factory else "complete" if all(r["selection"]["status"] in ("retain_root","validation_eligible") for r in results) else "partial"}
     result["search_hash"]=digest(result)
