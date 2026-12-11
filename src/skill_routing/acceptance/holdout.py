@@ -57,6 +57,7 @@ def load_holdout(seal,manifest_path,holdout_path,development,validation):
 def assert_execution(case,result,events,db_hash,before_hash):
     """Check independently specified final DB state and exact successful tool calls."""
     import json
+
     from skill_routing.domain.store import canonical
     from skill_routing.evaluation.replay import route_correct
     calls={}

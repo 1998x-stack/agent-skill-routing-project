@@ -9,7 +9,12 @@ from test_phase04 import TransportDouble
 from test_phase05 import cases, report
 
 from skill_routing.acceptance.holdout import assert_execution, load_holdout
-from skill_routing.acceptance.pipeline import accept, check_seal, finalize, rollback_drill
+from skill_routing.acceptance.pipeline import (
+    accept,
+    check_seal,
+    finalize,
+    rollback_drill,
+)
 from skill_routing.harness.snapshot import digest
 from skill_routing.memory.retrieve import retrieve
 from skill_routing.memory.store import ExperienceStore, scope
