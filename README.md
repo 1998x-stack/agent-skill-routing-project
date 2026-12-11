@@ -6,7 +6,7 @@
 
 ## Current status / 当前状态
 
-**Design baseline — implementation pending.** 本次先建立完整方案与六个演示 Skill；七阶段代码、测试和实测报告随后按验收门槛逐级推进。无实测结果时不展示准确率、提速倍数或通过率。原文的 31/34（91.18%）是其开发集结果，不是本仓库成绩。
+**Phase 01 implemented and offline-tested — live acceptance pending.** 已实现六个业务 Skill、SQLite 沙箱、DeepSeek 工具调用循环、业务权限、轨迹和基线 CLI。离线测试与真实模型结果分别记录。原文 31/34（91.18%）不是本仓库成绩。
 
 ## Why this project?
 
@@ -30,7 +30,7 @@ flowchart LR
 
 ## Demo domain
 
-合成订单运营业务：SQLite 订单数据、查询报表、外部通知 outbox、对象发现与编排、指定对象操作、周期计划、综合分析。没有真实客户数据、实际外发或生产权限。每个 Skill 的正文是待实现的工作流契约，尚未连接运行时。
+合成订单运营业务：SQLite 订单数据、查询报表、外部通知 outbox、对象发现与编排、指定对象操作、周期计划、综合分析。没有真实客户数据、实际外发或生产权限。每个 Skill 的正文已经连接到渐进式加载运行时及真实 SQLite 工具。
 
 | Skill | Responsibility |
 |---|---|
@@ -53,7 +53,7 @@ flowchart LR
 | 06 | phase/06-candidate-search | 互补候选池与预算搜索 |
 | 07 | phase/07-experience-memory | 经验检索、反例、独立验收 |
 
-分支是可复现的历史快照，不是七份互不相干的代码。main 始终指向最近验收的阶段；设计期指向设计基线。计划分支在阶段实现时建立，未实施不标记完成。
+分支是可复现的历史快照，不是七份互不相干的代码。main 保留最近通过离线工程验收的阶段实现；真实模型实验单独验收，缺少密钥时标为 blocked，不能声称已完成实测或晋级优化候选。计划分支在阶段实现时建立，未实施不标记完成。
 
 ## Documents
 
@@ -65,19 +65,25 @@ flowchart LR
 - [Interview guide and provenance](docs/INTERVIEW.md)
 - [Agent development instructions](AGENTS.md)
 
-## Planned quick start (not available yet)
-
-Python 3.11+, uv, SQLite, pytest; one real model API adapter first, then optional native-runtime adapters. Commands below are target interfaces, not claims of working software.
+## Phase 01 quick start
 
 ```sh
-uv sync
-uv run pytest -q
+uv sync --extra dev
+cp .env.example .env
+uv run routing validate-catalog
 uv run routing seed
-uv run routing run --case demo-query --mode full
-uv run routing eval --split dev --repeat 3 --mode first-route
+uv run pytest -q
+uv run ruff check src tests
 ```
 
-Live model runs require user-configured API credentials and an explicit budget. Offline scripted responses test the harness only and never count as model results. The demo uses a local outbox and simulated scheduler, not a live messaging or scheduling service.
+Edit .env locally with your real DeepSeek key. The example value is fake and rejected before API calls. Default model: deepseek-flash, non-thinking tool calling. No real notifications or real customer data.
+
+```sh
+uv run routing run --live --identity operator --query '在当前会话展示10月订单汇总与明细'
+uv run routing eval --live --limit 6 --repeat 1 --max-calls 80
+```
+
+See [Phase 01 runbook](docs/PHASE01.md) for tool approvals, traces, scheduler, dataset and known limitations. No live metrics have been measured with a fake key. First-route replay is introduced in Phase 02.
 
 ## References
 
