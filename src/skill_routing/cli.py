@@ -16,6 +16,7 @@ from skill_routing.harness.snapshot import (
     save_snapshot,
     verify_snapshot,
 )
+from skill_routing.optimizer.pipeline import rewrite
 from skill_routing.registry.catalog import Catalog
 from skill_routing.runtime.agent import run_agent
 from skill_routing.runtime.provider import Config, DeepSeek
@@ -72,6 +73,13 @@ def main(argv=None):
     diagnosis.add_argument("--max-misses",type=int,default=3)
     diagnosis.add_argument("--max-controls",type=int,default=2)
     diagnosis.add_argument("--live",action="store_true",help="Use DeepSeek to propose hypotheses; default evidence-only")
+    rewrite_cmd=sub.add_parser("rewrite")
+    rewrite_cmd.add_argument("--run-dir",type=Path,required=True)
+    rewrite_cmd.add_argument("--diagnosis-dir",type=Path,required=True)
+    rewrite_cmd.add_argument("--dataset",default="datasets/development/cases.jsonl")
+    rewrite_cmd.add_argument("--output",type=Path,required=True)
+    rewrite_cmd.add_argument("--max-candidates",type=int,default=8)
+    rewrite_cmd.add_argument("--live",action="store_true",help="Generate and separately review candidates; default plan only")
     args=p.parse_args(argv)
     try:
         if args.command=="compare-modes":
@@ -97,6 +105,14 @@ def main(argv=None):
             catalog=Catalog(args.skills)
             if args.command=="validate-catalog":
                 result={"skills":[catalog.read(n) for n in catalog.names()],"catalog_hash":catalog.fingerprint()}
+            elif args.command=="rewrite":
+                provider=DeepSeek(Config.from_env()) if args.live else None
+                try:
+                    result=rewrite(args.run_dir,args.diagnosis_dir,args.dataset,catalog,args.output,
+                                   provider=provider,max_candidates=args.max_candidates)
+                finally:
+                    if provider is not None:
+                        provider.close()
             elif args.command=="diagnose":
                 provider=DeepSeek(Config.from_env()) if args.live else None
                 try:

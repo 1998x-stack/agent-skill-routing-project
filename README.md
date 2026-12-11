@@ -6,7 +6,7 @@
 
 ## Current status / 当前状态
 
-**Phase 03 evidence-linked error diagnosis implemented and offline-tested — live acceptance pending.** 已实现六个业务 Skill、SQLite 沙箱、DeepSeek 工具调用循环、业务权限、轨迹和基线 CLI。离线测试与真实模型结果分别记录。原文 31/34（91.18%）不是本仓库成绩。
+**Phase 04 constrained description rewrite implemented and offline-tested — live acceptance pending.** 已实现六个业务 Skill、SQLite 沙箱、DeepSeek 工具调用循环、业务权限、轨迹和基线 CLI。离线测试与真实模型结果分别记录。原文 31/34（91.18%）不是本仓库成绩。
 
 ## Why this project?
 
@@ -115,3 +115,12 @@ uv run routing diagnose --live --run-dir artifacts/replay-v1 --output artifacts/
 ```
 
 Requires an actual Phase 02 first-route bundle for development cases, not a synthetic score. Verify trace and manifest hashes; analyze directed confusion, repeated misses, instability, and excluded runs. Generate bounded evidence packs and competing hypotheses without changing SKILL.md. See [Phase 03 runbook](docs/PHASE03.md).
+
+## Phase 04 — controlled description rewrite
+
+```sh
+uv run routing rewrite --run-dir artifacts/replay-v1 --diagnosis-dir artifacts/diagnosis-live-v1 --output artifacts/plan-v1
+uv run routing rewrite --live --run-dir artifacts/replay-v1 --diagnosis-dir artifacts/diagnosis-live-v1 --output artifacts/rewrite-v1 --max-candidates 8
+```
+
+The plan binds diagnosis, evidence and parent hashes. A live writer creates exact description replacements; a separate model call reviews capabilities, boundaries and direction alignment. Only review-approved candidates get a baseline-relative overlay for subsequent testing. Original SKILL.md files remain untouched; no candidate is promoted by review alone. See [Phase 04 runbook](docs/PHASE04.md).
