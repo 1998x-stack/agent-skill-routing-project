@@ -25,6 +25,8 @@ jobs:
       - run: |
           routing diagnose --help
           routing rewrite --help
+          routing regress --help
+          routing ablate --help
           routing validate-catalog
           routing seed --db artifacts/ci.sqlite
           routing freeze --limit 6 --repeat 1 --snapshot artifacts/ci-snapshot.json

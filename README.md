@@ -6,7 +6,7 @@
 
 ## Current status / 当前状态
 
-**Phase 04 constrained description rewrite implemented and offline-tested — live acceptance pending.** 已实现六个业务 Skill、SQLite 沙箱、DeepSeek 工具调用循环、业务权限、轨迹和基线 CLI。离线测试与真实模型结果分别记录。原文 31/34（91.18%）不是本仓库成绩。
+**Phase 05 paired regression and exact ablation implemented — offline and live acceptance tracked separately.** 已实现六个业务 Skill、SQLite 沙箱、DeepSeek 工具调用循环、业务权限、轨迹和基线 CLI。离线测试与真实模型结果分别记录。原文 31/34（91.18%）不是本仓库成绩。
 
 ## Why this project?
 
@@ -124,3 +124,13 @@ uv run routing rewrite --live --run-dir artifacts/replay-v1 --diagnosis-dir arti
 ```
 
 The plan binds diagnosis, evidence and parent hashes. A live writer creates exact description replacements; a separate model call reviews capabilities, boundaries and direction alignment. Only review-approved candidates get a baseline-relative overlay for subsequent testing. Original SKILL.md files remain untouched; no candidate is promoted by review alone. See [Phase 04 runbook](docs/PHASE04.md).
+
+
+## Phase 05 — protected paired regression
+
+```sh
+uv run routing regress --run-dir artifacts/replay-v1 --diagnosis-dir artifacts/diagnosis-live-v1 --rewrite-dir artifacts/rewrite-v1 --output artifacts/regression-plan
+uv run routing regress --live --run-dir artifacts/replay-v1 --diagnosis-dir artifacts/diagnosis-live-v1 --rewrite-dir artifacts/rewrite-v1 --output artifacts/regression-v1
+```
+
+Reconstruct review-approved candidates, freeze a new environment, evaluate target and protected cases first, then full development replay against one shared fresh full control. Complete matched observations and critical protection are mandatory. Strict 2×2 ablation uses identical factor texts projected from a reviewed joint patch, separately reviews projections and evaluates all four arms. No automatic deployment. See [Phase 05 runbook](docs/PHASE05.md).

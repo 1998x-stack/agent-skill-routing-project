@@ -71,6 +71,7 @@ def regress(root,diagnosis_dir,rewrite_dir,dataset,catalog,config,output,*,provi
     records=[]
     reserved=0
     actual=0
+    full_control=None
     for a,plan in zip(accepted,plans):
         record={**plan,"status":"planned"}
         folder=output/a["arm"]
@@ -96,9 +97,13 @@ def regress(root,diagnosis_dir,rewrite_dir,dataset,catalog,config,output,*,provi
                         record["status"]="budget_blocked_full"
                     else:
                         reserved+=plan["full_reserved_calls"]
-                        before=_replay(provider_factory,config,catalog,snapshot,cases,dh,dataset,folder/"full-control",control,concurrency,cap)
+                        if full_control is None:
+                            full_control=_replay(provider_factory,config,catalog,snapshot,cases,dh,dataset,output/"full-control",control,concurrency,cap)
+                            actual+=full_control["model_calls"]
+                        before=full_control
+                        record["full_control_path"]="full-control"
                         after=_replay(provider_factory,config,catalog,snapshot,cases,dh,dataset,folder/"full-candidate",overlay,concurrency,cap)
-                        actual+=before["model_calls"]+after["model_calls"]
+                        actual+=after["model_calls"]
                         pair=pair_reports(before,after,cases,plan["target_case_ids"])
                         decision=gate(pair,"full")
                         write_json(folder/"full-pair.json",pair)
@@ -108,14 +113,15 @@ def regress(root,diagnosis_dir,rewrite_dir,dataset,catalog,config,output,*,provi
         records.append(record)
     eligible=[x for x in records if x["status"]=="champion_eligible"]
     eligible.sort(key=lambda x:(-x["majority_delta"],x["candidate_hash"],x["arm"]))
+    incomplete=len(accepted)>max_candidates or any(x["status"].startswith("budget_blocked") or x["status"]=="blocked_incomplete" for x in records)
     report={"schema_version":1,"execution_kind":"live_source","mode":"live" if provider_factory else "plan_only",
             "source_rewrite_hash":source["rewrite_hash"],"environment_hash":snapshot["environment_hash"],
             "control_hash":source["parent_candidate_hash"],"dataset_hash":dh,"records":records,
             "unprocessed_arms":[a["arm"] for a in accepted[max_candidates:]],
             "budget":{"limit":max_calls,"reserved":reserved,"actual_replay_calls":actual,"concurrency":concurrency},
-            "recommended_champion":eligible[0]["candidate_hash"] if eligible else None,
+            "recommended_champion":eligible[0]["candidate_hash"] if eligible and not incomplete else None,
             "deployment_status":"not_promoted","policy":"critical all three correct; no protected majority regression; complete pairs; positive target and full net gain",
-            "status":"partial" if len(accepted)>max_candidates or any(x["status"].startswith("budget_blocked") or x["status"]=="blocked_incomplete" for x in records) else "complete"}
+            "status":"partial" if incomplete else "complete"}
     report["regression_hash"]=digest(report)
     write_json(output/"regression.json",report)
     return report
