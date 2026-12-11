@@ -6,7 +6,7 @@
 
 ## Current status / 当前状态
 
-**Phase 05 paired regression and exact ablation implemented and offline-tested — live acceptance pending.** 已实现六个业务 Skill、SQLite 沙箱、DeepSeek 工具调用循环、业务权限、轨迹和基线 CLI。离线测试与真实模型结果分别记录。原文 31/34（91.18%）不是本仓库成绩。
+**Phase 06 complementary search implemented and offline-tested — live acceptance pending.** 已实现六个业务 Skill、SQLite 沙箱、DeepSeek 工具调用循环、业务权限、轨迹和基线 CLI。离线测试与真实模型结果分别记录。原文 31/34（91.18%）不是本仓库成绩。
 
 ## Why this project?
 
@@ -134,3 +134,11 @@ uv run routing regress --live --run-dir artifacts/replay-v1 --diagnosis-dir arti
 ```
 
 Reconstruct review-approved candidates, freeze a new environment, evaluate target and protected cases first, then full development replay against one shared fresh full control. Complete matched observations and critical protection are mandatory. Strict 2×2 ablation uses identical factor texts projected from a reviewed joint patch, separately reviews projections and evaluates all four arms. No automatic deployment. See [Phase 05 runbook](docs/PHASE05.md).
+
+## Phase 06 — complementary candidate search
+
+```sh
+uv run routing search --run-dir artifacts/replay-v1 --diagnosis-dir artifacts/diagnosis-live-v1 --rewrite-dir artifacts/rewrite-v1 --regression-dir artifacts/regression-v1 --output artifacts/search-plan
+```
+
+Reconstruct Phase 05 passing candidates, then independently re-evaluate root and seed candidates in each strategy. Greedy mutates the current champion; complementary search can retain nondominated per-case coverage and merge compatible parents, with fresh review and full replay. Both use equal limits; actual spend may differ. Seal development winner before validation. Live search requires real credentials and explicit price estimates. See [Phase 06 runbook](docs/PHASE06.md).
