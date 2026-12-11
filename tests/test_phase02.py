@@ -9,7 +9,13 @@ from skill_routing.domain.store import Store
 from skill_routing.evaluation.baseline import load_cases
 from skill_routing.evaluation.replay import compare_modes, run_frozen, summarize
 from skill_routing.harness.preflight import preflight
-from skill_routing.harness.snapshot import FrozenCatalog, create_snapshot, load_snapshot, save_snapshot, verify_snapshot
+from skill_routing.harness.snapshot import (
+    FrozenCatalog,
+    create_snapshot,
+    load_snapshot,
+    save_snapshot,
+    verify_snapshot,
+)
 from skill_routing.registry.catalog import Catalog
 from skill_routing.runtime.agent import run_agent
 from skill_routing.runtime.provider import Config
@@ -179,3 +185,59 @@ def test_compare_report_contract():
         compare_modes(full,{**replay,"candidate_hash":"other"})
     partial=compare_modes(full,{**replay,"observations":[{**row,"route_status":"INFRA_ERROR"}]})
     assert partial["status"]=="partial" and partial["paired"]==0
+
+
+def test_concurrent_budget_and_artifact_isolation(env,tmp_path):
+    # Contract test only: the adapter is a test double, with live marker solely
+    # to exercise the production evaluator path. Outputs stay in pytest tempdir.
+    class TransportDouble(Scripted):
+        kind="live"
+
+    cat,cfg,cases,dh,_=env
+    subset=cases[:3]
+    snap=create_snapshot(cat,cfg,subset,dh,1)
+    result=run_frozen(lambda:TransportDouble(prefix()),cfg,cat,snap,subset,dh,tmp_path/"runs",
+                      repeat=1,concurrency=2,max_calls=5)
+    assert result["model_calls"]==5
+    assert result["status"]=="partial"
+    assert result["metrics"]["route_status_counts"]=={"BUDGET_LIMIT":3}
+    assert len({o["run_id"] for o in result["observations"]})==3
+    assert all((tmp_path/"runs"/"runs"/o["run_id"]/"manifest.json").is_file() for o in result["observations"])
+    second=run_frozen(lambda:TransportDouble(prefix()),cfg,cat,snap,subset,dh,tmp_path/"limited",
+                      repeat=1,concurrency=2,max_calls=1)
+    assert second["model_calls"]==1
+    assert second["metrics"]["route_status_counts"]=={"BUDGET_LIMIT":1,"UNSTARTED":2}
+    complete=run_frozen(lambda:TransportDouble(prefix()),cfg,cat,snap,subset,dh,tmp_path/"complete",
+                        repeat=1,concurrency=3,max_calls=12)
+    assert complete["status"]=="complete"
+    assert complete["model_calls"]==12
+    assert complete["metrics"]["majority_accuracy"]==1
+    assert all(o["business_state_unchanged"] is None for o in complete["observations"])
+
+
+def test_step_limit_and_fixture_failure(env,monkeypatch):
+    cat,cfg,_,_,snap=env
+    frozen=FrozenCatalog(snap,cat)
+    result,_=run(Scripted([[call("list_skills",{},0)]]),frozen,replace(cfg,max_steps=1),"first-route")
+    assert result["route_status"]=="STEP_LIMIT"
+    def failure(*args):
+        raise RuntimeError("simulator unavailable")
+    monkeypatch.setattr(frozen,"search",failure)
+    result,_=run(Scripted([[call("search_skills",{"query":"order-query"},0)]]),frozen,cfg,"first-route")
+    assert result["route_status"]=="INFRA_ERROR"
+
+
+def test_post_route_body_failure_does_not_change_route(env,monkeypatch):
+    cat,cfg,_,_,snap=env
+    frozen=FrozenCatalog(snap,cat)
+    def fail(*args):
+        raise RuntimeError("body unavailable")
+    monkeypatch.setattr(cat,"activate",fail)
+    store=Store()
+    try:
+        result,_=run(Scripted(prefix()),frozen,cfg,"full",store)
+    finally:
+        store.close()
+    assert result["status"]=="INFRA_ERROR"
+    assert result["route_status"]=="ROUTED"
+    assert result["first_route"]=="order-query"
