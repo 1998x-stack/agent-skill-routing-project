@@ -13,14 +13,19 @@ from skill_routing.trajectory.recorder import redact
 from skill_routing.validation.semantic import review_candidate
 
 
-def mutate(provider,bundle,parent,catalog,folder):
+def mutate(provider,bundle,parent,catalog,folder,*,memory_lookup=None):
     analysis=analyze(bundle)
     if not analysis["clusters"]:
         return None,"no_observed_miss"
     cluster=analysis["clusters"][0]
     pack=make_pack(bundle,cluster,catalog)
     write_json(folder/"evidence.json",pack)
-    diagnosis=generate(provider,pack)
+    advisory=None
+    if memory_lookup is not None:
+        skills=sorted({e['source']['skill'] for e in pack['entries'] if e['kind']=='description'})
+        advisory,audit=memory_lookup('diagnosis',bundle,pack,skills)
+        write_json(folder/'memory-diagnosis.json',audit)
+    diagnosis=generate(provider,pack,memory=advisory)
     require(redact(diagnosis)==diagnosis,"diagnosis redaction failed")
     write_json(folder/"diagnosis.json",diagnosis)
     report={"records":[diagnosis],"analysis":analysis,
@@ -33,7 +38,11 @@ def mutate(provider,bundle,parent,catalog,folder):
     # Prefer one narrow edit; ties follow deterministic direction order.
     direction=plan[0]
     write_json(folder/"direction.json",direction)
-    patch,candidate,writer=rewrite_candidate(provider,direction,pack,parent.text(),bundle["snapshot"],catalog)
+    advisory=None
+    if memory_lookup is not None:
+        advisory,audit=memory_lookup('optimization',bundle,pack,direction['authorized_skills'])
+        write_json(folder/'memory-optimization.json',audit)
+    patch,candidate,writer=rewrite_candidate(provider,direction,pack,parent.text(),bundle["snapshot"],catalog,memory=advisory)
     write_json(folder/"patch.json",patch)
     write_json(folder/"candidate.json",candidate)
     review,provenance=review_candidate(provider,candidate,patch,direction,pack)
