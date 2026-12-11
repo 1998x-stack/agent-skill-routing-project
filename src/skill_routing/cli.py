@@ -5,6 +5,7 @@ import sys
 import uuid
 from pathlib import Path
 
+from skill_routing.diagnosis.pipeline import diagnose
 from skill_routing.domain.store import Store
 from skill_routing.evaluation.baseline import baseline, load_cases
 from skill_routing.evaluation.replay import compare_modes, run_frozen
@@ -63,6 +64,14 @@ def main(argv=None):
     compare.add_argument("--full",type=Path,required=True)
     compare.add_argument("--replay",type=Path,required=True)
     compare.add_argument("--output",type=Path,required=True)
+    diagnosis=sub.add_parser("diagnose")
+    diagnosis.add_argument("--run-dir",type=Path,required=True)
+    diagnosis.add_argument("--dataset",default="datasets/development/cases.jsonl")
+    diagnosis.add_argument("--output",type=Path,required=True)
+    diagnosis.add_argument("--max-clusters",type=int,default=8)
+    diagnosis.add_argument("--max-misses",type=int,default=3)
+    diagnosis.add_argument("--max-controls",type=int,default=2)
+    diagnosis.add_argument("--live",action="store_true",help="Use DeepSeek to propose hypotheses; default evidence-only")
     args=p.parse_args(argv)
     try:
         if args.command=="compare-modes":
@@ -88,6 +97,14 @@ def main(argv=None):
             catalog=Catalog(args.skills)
             if args.command=="validate-catalog":
                 result={"skills":[catalog.read(n) for n in catalog.names()],"catalog_hash":catalog.fingerprint()}
+            elif args.command=="diagnose":
+                provider=DeepSeek(Config.from_env()) if args.live else None
+                try:
+                    result=diagnose(args.run_dir,args.dataset,catalog,args.output,provider=provider,
+                                    max_clusters=args.max_clusters,max_misses=args.max_misses,max_controls=args.max_controls)
+                finally:
+                    if provider is not None:
+                        provider.close()
             elif args.command in ("freeze","preflight","replay"):
                 config=Config.from_env()
                 cases,digest=load_cases(args.dataset)
