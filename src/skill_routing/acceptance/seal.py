@@ -7,7 +7,7 @@ from skill_routing.diagnosis.conflicts import analyze
 from skill_routing.diagnosis.evidence import make_pack
 from skill_routing.diagnosis.hypotheses import validate_hypotheses
 from skill_routing.evaluation.baseline import load_cases
-from skill_routing.harness.snapshot import digest
+from skill_routing.harness.snapshot import digest, execution_hash
 from skill_routing.memory.store import scope
 from skill_routing.optimizer.direction import directions, verify_hash
 from skill_routing.optimizer.patch import apply_patch
@@ -97,19 +97,19 @@ def rebuild_selection(folder,bundle,seeds,cases,dataset,validation_dataset,catal
     vc=load_bundle(folder/"validation-candidate",validation_dataset,catalog)
     require(vr["cases"]==vc["cases"]==val and vr["report"]["dataset_hash"]==vh,"validation scope mismatch")
     require(vr["report"]["candidate_hash"]==root_node.candidate_hash and vc["report"]["candidate_hash"]==champ.candidate_hash,"validation candidate mismatch")
-    require(scope(vr["snapshot"])==scope(vc["snapshot"])==scope(root["snapshot"]),"validation environment mismatch")
+    require(execution_hash(vr["snapshot"])==execution_hash(vc["snapshot"])==execution_hash(root["snapshot"]),"validation execution environment mismatch")
     safe,status,pair=assess(vr["report"],vc["report"],val)
     require(safe and status=="champion_eligible" and read_json(folder/"validation-pair.json")==pair and result["selection"]["pair_hash"]==digest(pair),"validation gate mismatch")
-    return root_node.text(),champ.text(),dag["seal_hash"],digest(pair),scope(root["snapshot"])
+    return root_node.text(),champ.text(),dag["seal_hash"],digest(pair),scope(root["snapshot"]),execution_hash(root["snapshot"])
 
 
 def seal_candidate(root,diagnosis_dir,rewrite_dir,regression_dir,search_arm,dataset,validation_dataset,catalog,manifest_hash,output):
     require(Path(dataset).parent.name=="development" and Path(validation_dataset).parent.name=="validation","invalid source splits")
     require(bool(re.fullmatch(r"[a-f0-9]{64}",manifest_hash)),"external holdout manifest SHA-256 required")
     bundle,source,_,seeds,cases,dh=load_seeds(root,diagnosis_dir,rewrite_dir,regression_dir,dataset,catalog)
-    before,after,dag_hash,val_hash,env=rebuild_selection(search_arm,bundle,seeds,cases,dataset,validation_dataset,catalog)
+    before,after,dag_hash,val_hash,env,execution=rebuild_selection(search_arm,bundle,seeds,cases,dataset,validation_dataset,catalog)
     _,vh=load_cases(validation_dataset)
-    seal={"schema_version":1,"source_regression_hash":source["regression_hash"],"dag_hash":dag_hash,"validation_pair_hash":val_hash,
+    seal={"schema_version":2,"execution_hash":execution,"source_regression_hash":source["regression_hash"],"dag_hash":dag_hash,"validation_pair_hash":val_hash,
           "scope":env,"development_hash":dh,"validation_hash":vh,"holdout_manifest_sha256":manifest_hash,
           "root_hash":digest(before),"candidate_hash":digest(after),"root_metadata":before,"candidate_metadata":after,
           "status":"sealed_before_holdout","deployment_status":"not_promoted"}

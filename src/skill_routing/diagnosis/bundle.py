@@ -35,6 +35,7 @@ def load_bundle(root, dataset, catalog, *, allow_fixture=False):
     require(all(isinstance(v,str) and v.strip() and len(v)<=600 for v in descriptions.values()),"invalid candidate descriptions")
     require(digest(descriptions)==candidate["candidate_hash"]==report["candidate_hash"],"candidate hash mismatch")
     require(catalog.fingerprint()==env["baseline_catalog_hash"],"baseline skill catalog drift")
+    require(env["skill_metadata"]==[catalog.read(n) for n in catalog.names()],"snapshot baseline metadata mismatch")
     for n in catalog.names():
         require(file_hash(catalog.skills[n].path)==env["skill_file_hashes"][n],"skill file drift: "+n)
     all_cases,dh=load_cases(dataset)
@@ -84,6 +85,11 @@ def load_bundle(root, dataset, catalog, *, allow_fixture=False):
             require(rows[0]["context"]==manifest["context"],"trace context mismatch")
             require(rows[0]["identity"]==by_id[key[0]]["identity"],"trace identity mismatch")
             require(rows[0]["messages"][1:]==by_id[key[0]]["messages"],"trace request mismatch")
+            system=env["system_template"].format(clock=env["clock"],names=", ".join(env["identity_visibility"][by_id[key[0]]["identity"]]))
+            require(rows[0]["messages"][0]=={"role":"system","content":system},"trace system mismatch")
+            require(rows[0]["config"]==env["model_config"] and rows[0]["catalog_hash"]==candidate["candidate_hash"],"trace configuration mismatch")
+            require(sum(e["event"]=="model_request" for e in rows)==o["model_calls"],"trace model call count mismatch")
+            require(not any(e["event"]=="tool_result" and e["tool"] not in ("list_skills","search_skills","read_description") for e in rows),"business or activation result in first-route trace")
             for k in ("status","route_status","first_route"):
                 require(rows[-1][k]==o[k],"trace terminal mismatch: "+k)
             routes=[e["skill"] for e in rows if e["event"]=="first_route"]

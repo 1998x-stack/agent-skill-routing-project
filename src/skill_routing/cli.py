@@ -164,6 +164,10 @@ def main(argv=None):
     finish.add_argument("--acceptance-dir",type=Path,required=True)
     finish.add_argument("--review",type=Path,required=True)
     finish.add_argument("--output",type=Path,required=True)
+    finish.add_argument("--manifest",type=Path,required=True)
+    finish.add_argument("--holdout",type=Path,required=True)
+    finish.add_argument("--dataset",default="datasets/development/cases.jsonl")
+    finish.add_argument("--validation-dataset",default="datasets/validation/cases.jsonl")
     rollback=sub.add_parser("rollback-drill")
     rollback.add_argument("--release",type=Path,required=True)
     rollback.add_argument("--output",type=Path,required=True)
@@ -178,7 +182,8 @@ def main(argv=None):
             finally:
                 memory.close()
         elif args.command=="finalize":
-            result=finalize(args.acceptance_dir,args.review,args.output)
+            result=finalize(args.acceptance_dir,args.review,args.output,manifest_path=args.manifest,holdout_path=args.holdout,
+                            development=args.dataset,validation=args.validation_dataset,catalog=Catalog(args.skills))
         elif args.command=="rollback-drill":
             result=rollback_drill(args.release,args.output)
         elif args.command=="compare-modes":

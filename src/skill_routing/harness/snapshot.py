@@ -18,6 +18,11 @@ PACKAGES=("openai","jsonschema","PyYAML","python-dotenv","tzdata","httpx","pydan
 def digest(value):
     return sha256(canonical(value).encode("utf-8")).hexdigest()
 
+def execution_hash(snapshot):
+    """Bind all environment fields except dataset selection; no code/SDK drift."""
+    return digest({k:v for k,v in snapshot["environment"].items() if k not in ("dataset_hash","selection_hash","case_ids")})
+
+
 def code_hash():
     root=Path(__file__).resolve().parents[1]
     return digest({str(p.relative_to(root)):sha256(p.read_bytes()).hexdigest()
@@ -77,13 +82,15 @@ class FrozenCatalog:
         env=snapshot["environment"]
         if snapshot["environment_hash"]!=digest(env) or base_catalog.fingerprint()!=env["baseline_catalog_hash"]:
             raise ValueError("catalog/snapshot mismatch")
+        if env["skill_metadata"]!=[base_catalog.read(n) for n in base_catalog.names()]:
+            raise ValueError("snapshot baseline metadata mismatch")
         self.base=base_catalog
         self._metadata={m["name"]:m["description"] for m in env["skill_metadata"]}
         overlay={} if overlay is None else overlay
         if not isinstance(overlay,dict):
             raise ValueError("overlay must be an object of skill name to description")
         for name,description in overlay.items():
-            if name not in self._metadata or not isinstance(description,str) or not description.strip() or len(description)>600:
+            if name not in self._metadata or not isinstance(description,str) or not description.strip() or description.strip()!=description or len(description)>600 or any(ord(c)<32 or ord(c)==127 for c in description):
                 raise ValueError("invalid description overlay")
             self._metadata[name]=description
         self.candidate_hash=digest(self._metadata)

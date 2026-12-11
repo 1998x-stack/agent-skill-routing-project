@@ -1,6 +1,7 @@
 """Real DeepSeek OpenAI-compatible API adapter, non-thinking only."""
 import os
 from dataclasses import dataclass
+from math import isfinite
 
 from dotenv import load_dotenv
 
@@ -14,14 +15,18 @@ class Config:
     max_steps: int = 16
     max_calls: int = 100
 
+    def __post_init__(self):
+        if not self.model.strip() or not isfinite(self.timeout) or self.timeout<=0:
+            raise ValueError("nonempty model and finite positive timeout required")
+        if any(type(n) is not int or n<=0 for n in (self.max_tokens,self.max_steps,self.max_calls)):
+            raise ValueError("positive integer budgets required")
+
     @classmethod
     def from_env(cls):
         load_dotenv()
         cfg=cls(os.getenv("DEEPSEEK_MODEL","deepseek-flash"),os.getenv("DEEPSEEK_BASE_URL","https://api.deepseek.com"),
                 float(os.getenv("DEEPSEEK_TIMEOUT_SECONDS","60")),int(os.getenv("DEEPSEEK_MAX_TOKENS","2048")),
                 int(os.getenv("ROUTING_MAX_STEPS","16")),int(os.getenv("ROUTING_MAX_CALLS","100")))
-        if min(cfg.timeout,cfg.max_tokens,cfg.max_steps,cfg.max_calls)<=0:
-            raise ValueError("positive budgets required")
         return cfg
 
 class DeepSeek:
