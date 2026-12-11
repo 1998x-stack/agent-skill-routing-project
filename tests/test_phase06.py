@@ -4,19 +4,22 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
+from test_phase03 import bundle_and_pack, hypotheses
 from test_phase03 import fixture_bundle as fixture_bundle
 from test_phase04 import TransportDouble, patch_for
 from test_phase04 import context as context
 from test_phase05 import cases, report
 
 from skill_routing.evaluation.baseline import load_cases
+from skill_routing.evaluation.regression import gate, pair_reports
 from skill_routing.harness.snapshot import digest
 from skill_routing.optimizer.patch import apply_patch
 from skill_routing.runtime.provider import Config
 from skill_routing.search.budget import BudgetStop, Limits, Meter, Metered
 from skill_routing.search.pipeline import run_strategy
 from skill_routing.search.pool import Node, Pool, assess, merge_metadata
-from skill_routing.search.proposals import merge, merge_patch
+from skill_routing.search.proposals import merge, merge_patch, mutate
+from skill_routing.search.seeds import load_seeds
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -215,3 +218,67 @@ def test_strategy_fresh_replay_and_sealed_validation(monkeypatch,tmp_path):
     sealed=json.loads((tmp_path/"complementary"/"dag.json").read_text())
     assert sealed["seal_hash"]==digest({k:v for k,v in sealed.items() if k!="seal_hash"})
     assert len([x for x in seen if x[1]=="root"])==2
+
+
+def test_mutation_uses_observed_conflict_writer_and_reviewer(fixture_bundle,tmp_path):
+    bundle,_,_=bundle_and_pack(fixture_bundle)
+    catalog=fixture_bundle[2]
+    parent={m["name"]:m["description"] for m in bundle["candidate"]["metadata"]}
+    node=Node(digest(parent),(),tuple(sorted(parent.items())),frozenset(),True,"root","fixture",0)
+    class DiagnosisDouble(TransportDouble):
+        def generate(self,messages,tools):
+            payload=json.loads(messages[1]["content"])
+            if "direction" not in payload:
+                assert not tools and "evidence" in payload
+                self.calls.append("diagnosis")
+                return {"message":{"role":"assistant","content":json.dumps(hypotheses(payload["evidence"]))},
+                        "finish_reason":"stop","model":"transport-double","response_id":"diagnosis-fixture"}
+            return super().generate(messages,tools)
+    provider=DiagnosisDouble()
+    path=tmp_path/"mutation"
+    path.mkdir()
+    metadata,status=mutate(provider,bundle,node,catalog,path)
+    assert status=="reviewed" and len(provider.calls)==3 and metadata!=parent
+    assert len([s for s in parent if parent[s]!=metadata[s]])==1
+    assert (path/"diagnosis.json").is_file() and (path/"review.json").is_file()
+
+
+def test_seed_import_reconstructs_both_gates_and_rejects_tampering(monkeypatch,tmp_path):
+    cs=cases()
+    root_hash="root"
+    candidate_hash="candidate"
+    control={}
+    accepted=[{"arm":"arm-001","direction":{"target_case_ids":["a"]},"candidate":{"candidate_hash":candidate_hash}}]
+    source={"rewrite_hash":"rewrite","parent_candidate_hash":root_hash,"dataset_hash":"dataset"}
+    monkeypatch.setattr("skill_routing.search.seeds.load_reviewed",lambda *args:({},source,control,accepted,{},[]))
+    monkeypatch.setattr("skill_routing.search.seeds.load_cases",lambda *args:(cs,"dataset"))
+    small=[c for c in cs if c["case_id"]=="a" or c.get("protected")]
+    a=report(small,["n","q","NO_ROUTE"],root_hash,"small")
+    b=report(small,["q","q","NO_ROUTE"],candidate_hash,"small")
+    x=report(cs,["n","n","q","NO_ROUTE"],root_hash)
+    y=report(cs,["q","n","q","NO_ROUTE"],candidate_hash)
+    small_pair=pair_reports(a,b,small,["a"])
+    full_pair=pair_reports(x,y,cs,["a"])
+    arm=tmp_path/"arm-001"
+    arm.mkdir()
+    rows={"small-control":(a,small),"small-candidate":(b,small),"full-control":(x,cs),"full-candidate":(y,cs)}
+    def load(path,*args):
+        r,scope=rows[path.name]
+        return {"report":r,"cases":scope}
+    monkeypatch.setattr("skill_routing.search.seeds.load_bundle",load)
+    rec={"arm":arm.name,"candidate_hash":candidate_hash,"target_case_ids":["a"],"small_case_ids":[c["case_id"] for c in small],
+         "small_gate":gate(small_pair,"small"),"full_gate":gate(full_pair,"full"),"full_pair_hash":digest(full_pair),
+         "status":"champion_eligible"}
+    reg={"schema_version":1,"mode":"live","execution_kind":"live_source","source_rewrite_hash":"rewrite",
+         "control_hash":root_hash,"dataset_hash":"dataset","environment_hash":"env","records":[rec],"unprocessed_arms":[]}
+    reg["regression_hash"]=digest(reg)
+    def save(path,value):
+        path.write_text(json.dumps(value),encoding="utf-8")
+    save(tmp_path/"regression.json",reg)
+    save(arm/"record.json",rec)
+    save(arm/"small-pair.json",small_pair)
+    save(arm/"full-pair.json",full_pair)
+    assert load_seeds("unused","unused","unused",tmp_path,"unused",None)[3]==accepted
+    save(arm/"full-pair.json",{**full_pair,"majority_delta":0.99})
+    with pytest.raises(ValueError,match="full gate mismatch"):
+        load_seeds("unused","unused","unused",tmp_path,"unused",None)
