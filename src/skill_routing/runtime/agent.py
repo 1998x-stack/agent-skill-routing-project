@@ -22,6 +22,7 @@ def run_agent(provider,config,catalog,store,messages,recorder,identity="viewer",
         raise ValueError("initial history must contain text user/assistant messages only")
     history=[{"role":"system","content":SYSTEM.format(clock=NOW,names=", ".join(dispatch.permitted()))},*original]
     calls=0
+    previous_call_ids=set()
     tool_calls=0
     usage={"prompt_tokens":0,"completion_tokens":0}
     first_status=None
@@ -45,8 +46,9 @@ def run_agent(provider,config,catalog,store,messages,recorder,identity="viewer",
                 raise ValueError("invalid assistant message")
             raw_calls=msg.get("tool_calls") or []
             ids=[c["id"] for c in raw_calls]
-            if len(set(ids))!=len(ids) or any(not isinstance(i,str) or not i for i in ids):
-                raise ValueError("invalid tool call ids")
+            if len(set(ids))!=len(ids) or any(not isinstance(i,str) or not i or i in previous_call_ids for i in ids):
+                raise ValueError("invalid or repeated tool call ids")
+            previous_call_ids.update(ids)
             recorder.record("model_response",step=step,**response)
             for key in usage:
                 usage[key]+=(response.get("usage") or {}).get(key,0) or 0
@@ -102,7 +104,7 @@ def run_agent(provider,config,catalog,store,messages,recorder,identity="viewer",
             if status!="INFRA_ERROR":
                 status="INVALID_ARGUMENTS"
             break
-    route_status=first_status or (status if status in ("NO_ROUTE","INFRA_ERROR","INVALID_ARGUMENTS","STEP_LIMIT","BUDGET_LIMIT") else "NO_ROUTE")
+    route_status=first_status or status
     recorder.record("terminal",status=status,first_route=dispatch.first_route,route_status=route_status,
                     answer=answer,errors=errors)
     return recorder.finish({"execution_kind":provider.kind,"mode":"full","config":asdict(config),"identity":identity,

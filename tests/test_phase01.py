@@ -59,6 +59,7 @@ def test_seed_and_aggregate(store):
     assert len(p["rows"])==10 and p["next_cursor"]=="O-110"
     assert store.query({},cursor=p["next_cursor"],limit=10)["rows"][0]["id"]=="O-111"
     assert store.aggregate({})[0]["count"]==120
+    assert store.query({"ids":["O-102"]})["rows"][0]["id"]=="O-102"
     assert store.aggregate({"start":"2026-10-01","end":"2026-10-02"})[0]["count"]==4
 
 def test_catalog(catalog,store):

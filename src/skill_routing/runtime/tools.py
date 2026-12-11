@@ -14,7 +14,7 @@ def integer(lo,hi):
 def enum(values):
     return string(enum=list(values))
 
-FILTERS=obj({"start":string(format="date"),"end":string(format="date"),"status":enum(STATUSES),"region":enum(REGIONS)})
+FILTERS=obj({"start":string(format="date"),"end":string(format="date"),"status":enum(STATUSES),"region":enum(REGIONS),"ids":{"type":"array","items":string(pattern=r"^O-[0-9]{3}$"),"minItems":1,"maxItems":50,"uniqueItems":True}})
 OBJECT=obj({"id":string(pattern=r"^O-[0-9]{3}$"),"version":integer(1,1000000)},("id","version"))
 KEY=string(minLength=1,maxLength=100,pattern=r"^(?!schedule:)[A-Za-z0-9:_-]+$")
 CHANNEL=enum(CHANNELS)

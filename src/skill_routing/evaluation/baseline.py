@@ -3,7 +3,7 @@ import json
 from collections import Counter
 from hashlib import sha256
 from pathlib import Path
-from skill_routing.domain.store import Store
+from skill_routing.domain.store import Store, canonical
 from skill_routing.runtime.agent import run_agent
 from skill_routing.trajectory.recorder import Recorder
 
@@ -31,6 +31,7 @@ def baseline(provider,config,catalog,cases,dataset_hash,output,repeat=1,max_call
             store=Store()
             try:
                 store.seed()
+                before={table:store.db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] for table in ("orders","order_events","outbox","schedules","schedule_runs")}
                 recorder=Recorder(output/"runs")
                 result=run_agent(provider,config,catalog,store,case["messages"],recorder,
                                  identity=case["identity"],approvals=case.get("approvals",[]),call_budget=max_calls-calls)
@@ -41,6 +42,8 @@ def baseline(provider,config,catalog,cases,dataset_hash,output,repeat=1,max_call
                 result["expected_status"]=case["expected_status"]
                 result["route_correct"]=(result["route_status"]=="ROUTED" and result["first_route"] in case["allowed_routes"]) if case["expected_status"]=="ROUTED" else result["route_status"]=="NO_ROUTE"
                 result["business_state"]={table:store.db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] for table in ("orders","order_events","outbox","schedules","schedule_runs")}
+                result["initial_business_state"]=before
+                result["no_mutations_without_approval"]=(result["business_state"]==before) if not case.get("approvals") else None
                 observations.append(result)
             finally:
                 store.close()
@@ -55,13 +58,15 @@ def baseline(provider,config,catalog,cases,dataset_hash,output,repeat=1,max_call
         winner,n=counts.most_common(1)[0]
         majority.append(n>repeat/2 and (winner[0]=="ROUTED" and winner[1] in case["allowed_routes"] if case["expected_status"]=="ROUTED" else winner[0]=="NO_ROUTE"))
     report={"schema_version":1,"execution_kind":"live","mode":"full","dataset_hash":dataset_hash,
-            "catalog_hash":catalog.fingerprint(),"model":config.model,"repeat":repeat,"planned":planned,
+            "catalog_hash":catalog.fingerprint(),"selection_hash":sha256(canonical(cases).encode()).hexdigest(),
+            "selected_case_ids":[c["case_id"] for c in cases],"model":config.model,"repeat":repeat,"planned":planned,
             "observed":len(observations),"eligible":len(eligible),"infra_or_budget":len(observations)-len(eligible),
             "model_calls":calls,"single_run_correct":sum(x["route_correct"] for x in eligible),
             "single_run_accuracy":sum(x["route_correct"] for x in eligible)/len(eligible) if eligible else None,
             "complete_cases":len(majority),"majority_correct":sum(majority),
             "majority_accuracy":sum(majority)/len(majority) if majority else None,
             "coverage":len(eligible)/planned if planned else None,
+            "unapproved_mutation_count_violations":sum(x["no_mutations_without_approval"] is False for x in observations),
             "status":"complete" if len(eligible)==planned else "partial",
             "observations":observations}
     (output/"report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")

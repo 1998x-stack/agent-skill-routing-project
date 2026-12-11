@@ -66,6 +66,7 @@ class Store:
                 rows.append((f"O-{101+i}", f"C-{i%17+1:03}", day.isoformat()+"T09:00:00+00:00",
                              1200+(i*137)%19000, "USD", STATUSES[i%4], REGIONS[i%3], 1))
             self.db.executemany("INSERT INTO orders VALUES (?,?,?,?,?,?,?,?)", rows)
+            self.db.execute("INSERT INTO schedules VALUES(?,?,?,?,?,1)", ("daily-ops","09:00","UTC",canonical({"channel":"ops-demo","filters":{}}),"2026-11-02T09:00:00+00:00"))
 
     def _where(self, filters):
         clauses, args = [], []
@@ -76,6 +77,12 @@ class Store:
                 args.append(v+"T00:00:00+00:00")
         if "start" in filters and "end" in filters and filters["start"] >= filters["end"]:
             raise ValueError("start must precede end (exclusive)")
+        if "ids" in filters:
+            ids=filters["ids"]
+            if not ids:
+                raise ValueError("ids must not be empty")
+            clauses.append("id IN ("+",".join("?" for _ in ids)+")")
+            args.extend(ids)
         for key in ("status", "region"):
             if key in filters:
                 clauses.append(f"{key} = ?")
@@ -169,6 +176,9 @@ class Store:
 
     def upsert_schedule(self, schedule_id, cadence, timezone_name, task_spec, idempotency_key, actor, now=NOW):
         fp = canonical(["schedule",actor,schedule_id,cadence,timezone_name,task_spec])
+        self._where(task_spec["filters"])
+        if task_spec["channel"] not in CHANNELS:
+            raise ValueError("invalid sandbox channel")
         next_run = self.next_daily(cadence,timezone_name,now)
         with self.db:
             prior = self._previous(idempotency_key,fp)
