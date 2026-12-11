@@ -3,6 +3,8 @@ import copy
 import json
 
 import pytest
+from test_phase03 import bundle_and_pack, hypotheses
+from test_phase03 import fixture_bundle as fixture_bundle
 
 from skill_routing.harness.snapshot import FrozenCatalog, digest
 from skill_routing.optimizer.direction import directions, load_diagnosis
@@ -10,8 +12,6 @@ from skill_routing.optimizer.patch import apply_patch, text_hash
 from skill_routing.optimizer.pipeline import rewrite
 from skill_routing.optimizer.rewriter import rewrite_candidate
 from skill_routing.validation.semantic import review_candidate, validate_review
-
-from test_phase03 import bundle_and_pack, fixture_bundle as fixture_bundle, hypotheses
 
 
 def cite(e):
