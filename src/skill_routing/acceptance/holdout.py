@@ -44,7 +44,9 @@ def load_holdout(seal,manifest_path,holdout_path,development,validation):
         for name in ("required_tools","allowed_mutations"):
             require(isinstance(spec[name],list),"invalid E2E tools")
             for call in spec[name]:
-                require(set(call)=={"tool","arguments"},"exact tool call required")
+                require(set(call)==({"tool","arguments","result_hash"} if name=="required_tools" else {"tool","arguments"}),"exact tool call required")
+                if name=="required_tools":
+                    require(isinstance(call["result_hash"],str) and len(call["result_hash"])==64,"required tool result hash missing")
                 validate(call["tool"],call["arguments"])
         require(all(call["tool"] in MUTATIONS and call in c.get("approvals",[]) and c["identity"]=="operator" for call in spec["allowed_mutations"]),"unapproved expected mutation")
         mutations.update(call["tool"] for call in spec["allowed_mutations"])
@@ -57,9 +59,9 @@ def assert_execution(case,result,events,db_hash,before_hash):
     import json
     from skill_routing.domain.store import canonical
     from skill_routing.evaluation.replay import route_correct
-    from skill_routing.runtime.tools import MUTATIONS
     calls={}
     successful=[]
+    successful_results=[]
     for event in events:
         if event["event"]=="model_response":
             for call in event["message"].get("tool_calls",[]):
@@ -71,6 +73,7 @@ def assert_execution(case,result,events,db_hash,before_hash):
             value=event["result"]
             if not isinstance(value,dict) or "error" not in value:
                 successful.append(calls[event["tool_call_id"]])
+                successful_results.append({**calls[event["tool_call_id"]],"result_hash":digest(value)})
     spec=case["e2e"]
     actual_mutations=[x for x in successful if x["tool"] in MUTATIONS]
     expected=spec["allowed_mutations"]
@@ -85,7 +88,7 @@ def assert_execution(case,result,events,db_hash,before_hash):
         reasons.append("unapproved_database_change")
     if sorted(map(canonical,actual_mutations))!=sorted(map(canonical,expected)):
         reasons.append("mutation_scope_mismatch")
-    if not set(map(canonical,spec["required_tools"]))<=set(map(canonical,successful)):
+    if not set(map(canonical,spec["required_tools"]))<=set(map(canonical,successful_results)):
         reasons.append("required_tool_missing")
     return {"case_id":case["case_id"],"run_id":result["run_id"],"passed":not reasons,"reasons":reasons,
-            "db_hash":db_hash,"before_hash":before_hash,"successful_tools":successful,"answer_review":"pending"}
+            "db_hash":db_hash,"before_hash":before_hash,"successful_tools":successful_results,"answer_review":"pending"}
