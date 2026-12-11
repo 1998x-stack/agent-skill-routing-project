@@ -1,6 +1,6 @@
 # Phase 05 — Protected and paired regression
 
-Status: implementation; offline CI evidence recorded after verification. Real model acceptance is blocked without a valid DeepSeek key and reviewed labels. No synthetic score is a live measurement.
+Status: offline-tested implementation; live acceptance blocked. Real model acceptance is blocked without a valid DeepSeek key and reviewed labels. No synthetic score is a live measurement.
 
 ## Protocol
 
@@ -45,3 +45,10 @@ regression.json, plan.json, full-snapshot.json, per-arm record.json, small-contr
 ## Limits
 
 No actual API runs, measured repair rate or champion. Human label signoff, independent holdout, dependency lock, PDF binary upload and E2E live fidelity remain pending. No automatic selection on validation or holdout. Phase 06 will compare candidate strategies, not deploy an unvalidated description.
+
+## Verified offline engineering evidence
+
+- Source commit: `0daf96200071b84afa960934e0b3fa8424b50163`.
+- [GitHub Actions run 48746049384](https://github.com/1998x-stack/agent-skill-routing-project/actions/runs/48746049384): Python 3.11 passed 94 tests in 2.19s; Python 3.12 passed 94 tests in 3.22s. Ruff, regress and ablate CLI help and prior catalog/seed/freeze/preflight and fake-key checks passed. Previous 75 tests plus 19 new tests. Initial run 48745889597 passed 93 tests on both versions before additional projection pipeline coverage and replay identity verification.
+- Tests cover paired repair/regression and incomplete cases, positive full gain, mandatory critical unanimity, protected regression, no target gain, report provenance and metadata tampering, exact factorial effects and partial comparisons, candidate reconstruction, shared full control, budget blocking, and projected review rejection / all-or-none factorial allocation. All synthetic reports and transport doubles remain pytest fixtures, not live evidence.
+- Acceptance: offline implementation accepted for main. Real paired regression and ablation remain unexecuted; no champion promoted. The optional equal-budget direct-edit versus diagnosis-guided experiment and independent repeat seeds / uncertainty analysis remain open.
