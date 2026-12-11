@@ -5,6 +5,8 @@ import sys
 import uuid
 from pathlib import Path
 
+from skill_routing.acceptance.pipeline import accept, finalize, rollback_drill
+from skill_routing.acceptance.seal import seal_candidate
 from skill_routing.diagnosis.pipeline import diagnose
 from skill_routing.domain.store import Store
 from skill_routing.evaluation.baseline import baseline, load_cases
@@ -17,6 +19,9 @@ from skill_routing.harness.snapshot import (
     save_snapshot,
     verify_snapshot,
 )
+from skill_routing.memory.experiment import compare_memory
+from skill_routing.memory.ingest import import_experience
+from skill_routing.memory.store import ExperienceStore
 from skill_routing.optimizer.pipeline import rewrite
 from skill_routing.registry.catalog import Catalog
 from skill_routing.runtime.agent import run_agent
@@ -114,9 +119,69 @@ def main(argv=None):
     search_cmd.add_argument("--output-per-million",type=float)
     search_cmd.add_argument("--concurrency",type=int,default=4)
     search_cmd.add_argument("--live",action="store_true",help="Run both strategies; price estimates required")
+    for command in ("memory-import","memory-compare","seal-candidate"):
+        cmd=sub.add_parser(command)
+        for flag in ("run-dir","diagnosis-dir","rewrite-dir","regression-dir"):
+            cmd.add_argument("--"+flag,type=Path,required=True)
+        cmd.add_argument("--dataset",default="datasets/development/cases.jsonl")
+        if command!="memory-import":
+            cmd.add_argument("--validation-dataset",default="datasets/validation/cases.jsonl")
+            cmd.add_argument("--output",type=Path,required=True)
+        if command=="seal-candidate":
+            cmd.add_argument("--search-arm",type=Path,required=True)
+            cmd.add_argument("--holdout-manifest-sha256",required=True)
+        else:
+            cmd.add_argument("--memory-db",type=Path,required=True)
+        if command=="memory-compare":
+            cmd.add_argument("--live",action="store_true")
+    for command in ("memory-list","memory-decide"):
+        cmd=sub.add_parser(command)
+        cmd.add_argument("--memory-db",type=Path,required=True)
+        if command=="memory-decide":
+            cmd.add_argument("--id",required=True)
+            cmd.add_argument("--status",choices=("approved","revoked"),required=True)
+            cmd.add_argument("--actor",required=True)
+            cmd.add_argument("--reason",required=True)
+    acceptance=sub.add_parser("accept-holdout")
+    acceptance.add_argument("--seal",type=Path,required=True)
+    acceptance.add_argument("--manifest",type=Path,required=True)
+    acceptance.add_argument("--holdout",type=Path,required=True)
+    acceptance.add_argument("--dataset",default="datasets/development/cases.jsonl")
+    acceptance.add_argument("--validation-dataset",default="datasets/validation/cases.jsonl")
+    acceptance.add_argument("--ledger",type=Path,required=True)
+    acceptance.add_argument("--output",type=Path,required=True)
+    acceptance.add_argument("--live",action="store_true")
+    for cmd in (acceptance,sub.choices["memory-compare"]):
+        cmd.add_argument("--max-calls",type=int,default=30000)
+        cmd.add_argument("--max-candidates",type=int,default=8)
+        cmd.add_argument("--max-tokens",type=int,default=2000000)
+        cmd.add_argument("--max-seconds",type=float,default=1800)
+        cmd.add_argument("--max-cost-usd",type=float,default=20)
+        cmd.add_argument("--input-per-million",type=float)
+        cmd.add_argument("--output-per-million",type=float)
+        cmd.add_argument("--concurrency",type=int,default=4)
+    finish=sub.add_parser("finalize")
+    finish.add_argument("--acceptance-dir",type=Path,required=True)
+    finish.add_argument("--review",type=Path,required=True)
+    finish.add_argument("--output",type=Path,required=True)
+    rollback=sub.add_parser("rollback-drill")
+    rollback.add_argument("--release",type=Path,required=True)
+    rollback.add_argument("--output",type=Path,required=True)
     args=p.parse_args(argv)
     try:
-        if args.command=="compare-modes":
+        if args.command in ("memory-list","memory-decide"):
+            memory=ExperienceStore(args.memory_db)
+            try:
+                if args.command=="memory-decide":
+                    memory.decide(args.id,args.status,args.actor,args.reason)
+                result=memory.freeze()
+            finally:
+                memory.close()
+        elif args.command=="finalize":
+            result=finalize(args.acceptance_dir,args.review,args.output)
+        elif args.command=="rollback-drill":
+            result=rollback_drill(args.release,args.output)
+        elif args.command=="compare-modes":
             result=compare_modes(json.loads(args.full.read_text(encoding="utf-8")),json.loads(args.replay.read_text(encoding="utf-8")))
             args.output.parent.mkdir(parents=True,exist_ok=True)
             with args.output.open("x",encoding="utf-8") as handle:
@@ -139,6 +204,35 @@ def main(argv=None):
             catalog=Catalog(args.skills)
             if args.command=="validate-catalog":
                 result={"skills":[catalog.read(n) for n in catalog.names()],"catalog_hash":catalog.fingerprint()}
+            elif args.command in ("memory-import","memory-compare","seal-candidate","accept-holdout"):
+                if args.command=="seal-candidate":
+                    result=seal_candidate(args.run_dir,args.diagnosis_dir,args.rewrite_dir,args.regression_dir,
+                                          args.search_arm,args.dataset,args.validation_dataset,catalog,args.holdout_manifest_sha256,args.output)
+                elif args.command=="memory-import":
+                    memory=ExperienceStore(args.memory_db)
+                    try:
+                        result=import_experience(memory,args.run_dir,args.diagnosis_dir,args.rewrite_dir,args.regression_dir,args.dataset,catalog)
+                    finally:
+                        memory.close()
+                else:
+                    config=Config.from_env()
+                    if args.live and (args.input_per_million is None or args.output_per_million is None):
+                        raise ValueError("provide input/output price estimates for live evaluation")
+                    limits=Limits(args.max_calls,args.max_candidates,args.max_tokens,args.max_seconds,args.max_cost_usd,
+                                  args.input_per_million if args.input_per_million is not None else 0.2,
+                                  args.output_per_million if args.output_per_million is not None else 0.8)
+                    factory=(lambda:DeepSeek(config)) if args.live else None
+                    if args.command=="accept-holdout":
+                        result=accept(args.seal,args.manifest,args.holdout,args.dataset,args.validation_dataset,
+                                      catalog,config,args.ledger,args.output,factory=factory,limits=limits,concurrency=args.concurrency)
+                    else:
+                        memory=ExperienceStore(args.memory_db)
+                        try:
+                            result=compare_memory(args.run_dir,args.diagnosis_dir,args.rewrite_dir,args.regression_dir,args.dataset,
+                                                  args.validation_dataset,catalog,config,args.output,memory=memory,limits=limits,
+                                                  factory=factory,concurrency=args.concurrency)
+                        finally:
+                            memory.close()
             elif args.command=="search":
                 config=Config.from_env()
                 if args.live and (args.input_per_million is None or args.output_per_million is None):
@@ -223,7 +317,7 @@ def main(argv=None):
                     result=baseline(provider,config,catalog,cases,digest,args.output or "artifacts/baseline-"+uuid.uuid4().hex,
                                     args.repeat,args.max_calls)
         print(json.dumps(result,ensure_ascii=False,indent=2))
-        return 2 if isinstance(result,dict) and (result.get("status") in ("INFRA_ERROR","BUDGET_LIMIT","partial","failed","INVALID_ARGUMENTS","STEP_LIMIT","INCOMPLETE_RESPONSE","projection_rejected","projection_review_failed")) else 0
+        return 2 if isinstance(result,dict) and (result.get("status") in ("INFRA_ERROR","BUDGET_LIMIT","partial","failed","INVALID_ARGUMENTS","STEP_LIMIT","INCOMPLETE_RESPONSE","projection_rejected","projection_review_failed","rejected_or_blocked","rejected_answer_review")) else 0
     except Exception as exc:  # noqa: BLE001 - CLI boundary, fail closed
         # Configuration errors are printed, provider failures are captured in run traces.
         print(f"{type(exc).__name__}: {exc}" if isinstance(exc,ValueError) else type(exc).__name__,file=sys.stderr)

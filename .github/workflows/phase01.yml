@@ -28,6 +28,13 @@ jobs:
           routing regress --help
           routing ablate --help
           routing search --help
+          routing memory-import --help
+          routing memory-compare --help
+          routing seal-candidate --help
+          routing accept-holdout --help
+          routing finalize --help
+          routing rollback-drill --help
+          routing memory-list --memory-db artifacts/ci-memory.sqlite
           routing validate-catalog
           routing seed --db artifacts/ci.sqlite
           routing freeze --limit 6 --repeat 1 --snapshot artifacts/ci-snapshot.json

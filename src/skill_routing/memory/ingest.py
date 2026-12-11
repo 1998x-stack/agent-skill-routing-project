@@ -2,6 +2,7 @@
 from pathlib import Path
 
 from skill_routing.diagnosis.bundle import load_bundle, read_json, require
+from skill_routing.evaluation.baseline import load_cases
 from skill_routing.evaluation.regression import gate, pair_reports
 from skill_routing.evaluation.reviewed import load_reviewed
 from skill_routing.harness.snapshot import digest
@@ -18,6 +19,7 @@ def import_experience(store,root,diagnosis_dir,rewrite_dir,regression_dir,datase
     verify_hash(report,"regression_hash")
     require(report["mode"]=="live" and report["execution_kind"]=="live_source" and report["source_rewrite_hash"]==rewrite["rewrite_hash"],"live regression provenance required")
     require(report["dataset_hash"]==diagnosis["dataset_hash"] and report["control_hash"]==diagnosis["candidate_hash"],"regression identity mismatch")
+    all_cases,_=load_cases(dataset)
     env=scope(bundle["snapshot"])
     records=[]
     for rec in diagnosis["records"]:
@@ -54,6 +56,10 @@ def import_experience(store,root,diagnosis_dir,rewrite_dir,regression_dir,datase
         require(scope(before["snapshot"])==scope(after["snapshot"])==env,"experience scope mismatch")
         if stage=="full":
             require(before["report"]["environment_hash"]==report["environment_hash"],"full environment mismatch")
+            require(before["cases"]==all_cases,"full scope mismatch")
+        else:
+            expected=[c for c in all_cases if c["case_id"] in rec["target_case_ids"] or c.get("protected")]
+            require(before["cases"]==expected and [c["case_id"] for c in expected]==rec["small_case_ids"],"small scope mismatch")
         pair=pair_reports(before["report"],after["report"],before["cases"],rec["target_case_ids"])
         require(read_json(folder/arm/(stage+"-pair.json"))==pair and gate(pair,stage)==rec[stage+"_gate"],"pair reconstruction mismatch")
         if stage=="full":

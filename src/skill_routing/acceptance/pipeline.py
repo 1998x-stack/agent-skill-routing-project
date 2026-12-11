@@ -1,4 +1,5 @@
 """One-use holdout, complete business execution, and manual release readiness."""
+from hashlib import sha256
 from pathlib import Path
 
 from skill_routing.acceptance.holdout import assert_execution, load_holdout
@@ -133,6 +134,15 @@ def finalize(acceptance_dir,review_file,output):
     review=read_json(review_file)
     require(review["acceptance_hash"]==result["acceptance_hash"] and review["reviewer"].strip(),"review provenance required")
     expected={r["run_id"]:r["answer_hash"] for r in full["rows"]}
+    require(len(expected)==len(full["rows"]),"duplicate full run IDs")
+    for row in full["rows"]:
+        rid=row["run_id"]
+        require(isinstance(rid,str) and len(rid)==32 and all(c in "0123456789abcdef" for c in rid),"invalid full run ID")
+        folder=directory/"full-candidate/runs"/rid
+        manifest=read_json(folder/"manifest.json")
+        require(sha256((folder/"trace.jsonl").read_bytes()).hexdigest()==row["trace_hash"]==manifest["trace_sha256"],"full trace hash mismatch")
+        require(manifest["run_id"]==rid and manifest["mode"]=="full" and manifest["context"]["case_id"]==row["case_id"]
+                and manifest["context"]["candidate_hash"]==seal["candidate_hash"] and digest(manifest.get("answer"))==row["answer_hash"],"full manifest mismatch")
     rows=review["answers"]
     require(len(rows)==len(expected) and {r["run_id"]:r["answer_hash"] for r in rows}==expected,"answer review coverage mismatch")
     require(all(type(r["passed"]) is bool and isinstance(r["reason"],str) and r["reason"].strip() for r in rows),"explicit answer verdict and reason required")
