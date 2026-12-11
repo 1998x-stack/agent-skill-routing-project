@@ -70,3 +70,10 @@ Comparison requires matching live reports, environment, candidate, dataset and b
 - CI smoke tests offline freeze/preflight and rejects fake key without creating live results.
 - Live fidelity, route accuracy, cost and latency experiments remain blocked on real credentials and reviewed labels. Independent holdout and fully pinned dependency lock remain pending; package versions are recorded, not a lockfile.
 - No automatic optimization or semantic review yet. Example overlay is manual and illustrative. Original article's 91.18% and timing are not repository results.
+
+## Verified offline engineering evidence
+
+- Source commit: `f1d47f4ecd1218f1d07e33b0b69660ddae380be8`.
+- [GitHub Actions run 48740019848](https://github.com/1998x-stack/agent-skill-routing-project/actions/runs/48740019848): both jobs successful. Python 3.11: 34 passed in 1.05s; Python 3.12: 34 passed in 1.04s. Ruff, catalog validation, 120-order seed, freeze (six-case smoke), baseline and overlay preflight, fake-key rejection for full and replay all passed. First CI attempt failed on two import formatting checks; corrected and rerun.
+- Tests include the previous 17 Phase 01 checks and 17 new Phase 02 checks. Scripted and transport-double results are local test fixtures, not DeepSeek observations. Test runtimes are not agent latency.
+- Acceptance: offline implementation accepted for main; live experimental acceptance blocked. Do not promote overlay or claim measured routing improvement. PDF binary from the interview guide remains pending, unchanged from Phase 01.
