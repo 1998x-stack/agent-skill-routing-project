@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
+from test_phase03 import fixture_bundle as fixture_bundle
 from test_phase04 import TransportDouble, patch_for
 from test_phase04 import context as context
 from test_phase05 import cases, report
