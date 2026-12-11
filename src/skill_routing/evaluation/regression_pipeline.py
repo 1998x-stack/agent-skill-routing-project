@@ -7,7 +7,7 @@ from skill_routing.evaluation.baseline import load_cases
 from skill_routing.evaluation.regression import gate, pair_reports
 from skill_routing.evaluation.replay import run_frozen
 from skill_routing.evaluation.reviewed import load_reviewed
-from skill_routing.harness.snapshot import create_snapshot, digest
+from skill_routing.harness.snapshot import FrozenCatalog, create_snapshot, digest
 from skill_routing.optimizer.patch import apply_patch
 from skill_routing.optimizer.pipeline import write_json
 from skill_routing.validation.semantic import review_candidate
@@ -46,6 +46,7 @@ def _replay(factory,config,catalog,snapshot,cases,dh,dataset,path,overlay,concur
     result=run_frozen(factory,config,catalog,snapshot,cases,dh,path,repeat=3,
                       concurrency=concurrency,max_calls=len(cases)*3*cap,overlay=overlay)
     require(result==load_bundle(path,dataset,catalog)["report"],"replay artifact mismatch")
+    require(result["candidate_hash"]==FrozenCatalog(snapshot,catalog,overlay).candidate_hash and result["environment_hash"]==snapshot["environment_hash"],"unexpected replay candidate or environment")
     return result
 
 def regress(root,diagnosis_dir,rewrite_dir,dataset,catalog,config,output,*,provider_factory=None,

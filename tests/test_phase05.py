@@ -4,15 +4,16 @@ import json
 
 import pytest
 from test_phase03 import fixture_bundle as fixture_bundle
-from test_phase04 import TransportDouble
+from test_phase04 import TransportDouble, patch_for
 from test_phase04 import context as context
 
 from skill_routing.evaluation.ablation import factorial_metadata, factorial_report
 from skill_routing.evaluation.regression import gate, pair_reports
-from skill_routing.evaluation.regression_pipeline import regress
+from skill_routing.evaluation.regression_pipeline import ablate, regress
 from skill_routing.evaluation.replay import summarize
 from skill_routing.evaluation.reviewed import load_reviewed
 from skill_routing.harness.snapshot import digest
+from skill_routing.optimizer.patch import apply_patch
 from skill_routing.optimizer.pipeline import rewrite
 from skill_routing.runtime.provider import Config
 
@@ -191,3 +192,43 @@ def test_staged_pipeline_budget_shared_control_and_no_deployment(monkeypatch,tmp
     assert partial["status"]=="partial" and partial["recommended_champion"] is None
     assert partial["records"][0]["status"]=="budget_blocked_full"
     assert partial["records"][1]["status"]=="budget_blocked_small"
+
+
+def test_ablation_pipeline_projection_review_budget_and_artifacts(context,monkeypatch,tmp_path):
+    bundle,diagnosis,packs,plan,parent,catalog=context
+    d=plan[-1]
+    pack=packs[d["cluster_id"]]
+    patch=patch_for(d,pack,parent)
+    candidate=apply_patch(patch,d,pack,parent,bundle["snapshot"],catalog)
+    accepted=[{"arm":"arm-003","direction":d,"patch":patch,"candidate":candidate}]
+    cs=cases()
+    snapshot=bundle["snapshot"]
+    source={"rewrite_hash":"source"}
+    monkeypatch.setattr("skill_routing.evaluation.regression_pipeline._setup",
+                        lambda *args:(bundle,source,{},accepted,packs,plan,cs,"dataset",snapshot))
+    calls=[]
+    class ReviewDouble(TransportDouble):
+        def generate(self,messages,tools):
+            calls.append("review")
+            return super().generate(messages,tools)
+        def close(self):
+            pass
+    def replay(factory,config,catalog,snap,subset,dh,dataset,path,overlay,concurrency,cap):
+        calls.append(path.name)
+        return report(subset,["q","n","q","NO_ROUTE"],digest({**parent,**overlay}),snapshot["environment_hash"])
+    monkeypatch.setattr("skill_routing.evaluation.regression_pipeline._replay",replay)
+    args=("unused","unused","unused","unused",catalog,Config())
+    result=ablate(*args,tmp_path/"plan",joint_arm="arm-003")
+    assert not calls and result["status"]=="planned"
+    assert result["required_reserved_calls"]==770
+    with pytest.raises(ValueError,match="insufficient budget"):
+        ablate(*args,tmp_path/"too-small",joint_arm="arm-003",provider_factory=ReviewDouble,max_calls=769)
+    assert not calls and not (tmp_path/"too-small").exists()
+    rejected=ablate(*args,tmp_path/"reject",joint_arm="arm-003",provider_factory=lambda:ReviewDouble(reject=True))
+    assert calls==["review"] and rejected["status"]=="projection_rejected"
+    calls.clear()
+    result=ablate(*args,tmp_path/"success",joint_arm="arm-003",provider_factory=ReviewDouble,max_calls=770)
+    assert calls==["review","review","D00","D10","D01","D11"]
+    assert result["factorial"]["effects"]["interaction"]==0
+    assert result["review_calls_attempted"]==2 and result["deployment_status"]=="research_only_not_promoted"
+    assert (tmp_path/"success"/"D10.review.json").is_file()
