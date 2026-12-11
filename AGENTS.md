@@ -7,7 +7,7 @@ This repository independently reconstructs a published skill-routing optimizatio
 ## Before editing
 
 1. Read README, docs/ARCHITECTURE.md, ROADMAP.md, EVALUATION.md, EXPERIMENTS.md and relevant skill contracts. Inspect current branch and git status; preserve user changes.
-2. Work on the next phase from the most recent accepted main commit. Keep scope within phase. No rewriting old accepted phase branches; no force pushes.
+2. Work on the next phase from the most recent offline-tested main implementation. Keep scope within phase. No rewriting old accepted phase branches; no force pushes.
 3. Update relevant documentation and evidence manifest with actual commands, exit codes, model configuration, limitations and artifact paths.
 4. Run offline tests, inspect real trace samples when available, and review diff. If no API credentials or budget, mark live gate blocked. Do not fabricate or substitute scripted results.
 
@@ -29,7 +29,7 @@ Use request IDs and task families, frozen snapshots and matching repeat indices.
 
 ## Branch / release
 
-Phase names are listed in ROADMAP. Branch each phase from latest accepted main. PR into main; prefer merge commit to preserve ancestry; do not delete phase branches. Main tracks latest accepted implementation, not unfinished candidate. Archive accepted snapshot SHA and evidence manifest. A phase with blocked live criteria can be reviewed on its branch but cannot be called live-validated. Do not force main to match an experimental branch. At Phase 07 completion compare tree equality and ancestry. If branch rules block merge, report rather than bypass.
+Phase names are listed in ROADMAP. Branch each phase from the latest reviewed main implementation. PR into main; prefer merge commit to preserve ancestry; do not delete phase branches. Main tracks the latest offline-tested phase implementation, not an unvalidated optimized candidate. An implementation merge with blocked live evidence is allowed only when explicitly recorded as offline-tested and live-blocked; it is not experimental acceptance. Archive snapshot SHA and evidence manifest. Do not claim live acceptance or promote any optimizer candidate without its live evidence. A phase with blocked live criteria can be reviewed on its branch but cannot be called live-validated. Do not force main to match an experimental branch. At Phase 07 completion compare tree equality and ancestry. If branch rules block merge, report rather than bypass.
 
 ## Target checks (introduced by phases)
 

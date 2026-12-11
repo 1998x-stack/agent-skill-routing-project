@@ -6,7 +6,7 @@
 
 ## Current status / 当前状态
 
-**Phase 01 implemented on this branch — live acceptance pending.** 已实现六个业务 Skill、SQLite 沙箱、DeepSeek 工具调用循环、业务权限、轨迹和基线 CLI。离线测试与真实模型结果分别记录。原文 31/34（91.18%）不是本仓库成绩。
+**Phase 01 implemented and offline-tested — live acceptance pending.** 已实现六个业务 Skill、SQLite 沙箱、DeepSeek 工具调用循环、业务权限、轨迹和基线 CLI。离线测试与真实模型结果分别记录。原文 31/34（91.18%）不是本仓库成绩。
 
 ## Why this project?
 
@@ -53,7 +53,7 @@ flowchart LR
 | 06 | phase/06-candidate-search | 互补候选池与预算搜索 |
 | 07 | phase/07-experience-memory | 经验检索、反例、独立验收 |
 
-分支是可复现的历史快照，不是七份互不相干的代码。main 始终指向最近验收的阶段；设计期指向设计基线。计划分支在阶段实现时建立，未实施不标记完成。
+分支是可复现的历史快照，不是七份互不相干的代码。main 保留最近通过离线工程验收的阶段实现；真实模型实验单独验收，缺少密钥时标为 blocked，不能声称已完成实测或晋级优化候选。计划分支在阶段实现时建立，未实施不标记完成。
 
 ## Documents
 

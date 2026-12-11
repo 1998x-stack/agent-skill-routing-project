@@ -2,7 +2,7 @@
 
 ## Status and reproducibility
 
-This branch implements the original full agent loop and six executable sandbox workflows. Actual CI status must be checked in GitHub Actions. No real DeepSeek key was supplied; live baseline and live E2E acceptance remain blocked. No claimed accuracy, throughput, or measured improvement. Main remains design baseline until the recorded acceptance gates pass.
+This branch implements the original full agent loop and six executable sandbox workflows. Verified GitHub Actions run 48737641283: both Python 3.11 and 3.12 passed Ruff, 17 pytest tests, catalog validation, 120-order seed smoke test and fake-key rejection. Evidence applies to code commit 4d3d763a0b4c7669ede231bc088253df362c87e5. No real DeepSeek key was supplied; live baseline and live E2E acceptance remain blocked. No claimed accuracy, throughput, or measured improvement. Phase 01 may be merged into main as an offline-tested implementation snapshot; scientific acceptance and real-model baseline remain blocked.
 
 ```sh
 git clone https://github.com/1998x-stack/agent-skill-routing-project.git
@@ -52,6 +52,7 @@ uv run routing tick --db artifacts/demo.sqlite --now 2026-11-02T09:00:00+00:00
 ## Acceptance evidence and limitations
 
 - Core code, dataset, workflow tests and CI committed. See PR and CI jobs for actual results.
+- Offline evidence: https://github.com/1998x-stack/agent-skill-routing-project/actions/runs/48737641283 (code commit 4d3d763a0b4c7669ede231bc088253df362c87e5).
 - Live gate blocked: replace fake key locally; run and inspect real traces for all six workflows.
 - Human label review, exact dependency lock, frozen model snapshot and richer state assertions pending.
 - No automatic optimizer, replay, candidate search or memory until subsequent phases.

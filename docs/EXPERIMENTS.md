@@ -24,7 +24,7 @@ For E04 use interaction A11-A10-A01+A00. Report effects as descriptive unless ad
 3. Review model-visible inputs and catalog, permissions, no real network side effects from business tools, secret redaction.
 4. Review protected cases, paired coverage, known limitations, human-reviewed evidence and actual artifact checksums.
 5. For final release lock candidate before holdout and E2E; publish sanitized run summary, manifest, and rollback target. Do not expose raw private prompts or held-out questions in optimizer workspace.
-6. Merge phase PR to main only after recorded acceptance. Keep previous phase branch and immutable candidate IDs. Rollback using reviewed revert or previous candidate deployment, not forced git history rewrite.
+6. Merge phase implementation PR to main only after recorded offline engineering acceptance, with blocked live criteria explicitly labeled if applicable. Experimental acceptance and optimized-candidate promotion still require all live gates. Keep previous phase branch and immutable candidate IDs. Rollback using reviewed revert or previous candidate deployment, not forced git history rewrite.
 
 ## Candidate data model
 
