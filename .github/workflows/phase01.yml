@@ -1,7 +1,7 @@
 name: Agent routing offline verification
 on:
   push:
-    branches: [main, 'phase/**']
+    branches: [main, 'phase/**', 'audit/**']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -19,8 +19,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: python -m pip install -e '.[dev]'
-      - run: ruff check src tests
+      - run: |
+          python -m pip install -r requirements-ci.lock
+          python -m pip install --no-deps --no-build-isolation -e .
+          python -m pip check
+          python scripts/verify_lock.py
+      - run: ruff check src tests scripts
       - run: pytest -q
       - run: |
           routing diagnose --help
