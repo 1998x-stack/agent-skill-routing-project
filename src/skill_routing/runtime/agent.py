@@ -1,6 +1,7 @@
 """Real multi-round agent loop; scripted adapters are tests only."""
 import json
 from dataclasses import asdict
+from time import monotonic
 
 from skill_routing.domain.store import NOW
 from skill_routing.runtime.tools import Dispatcher, definitions
@@ -16,7 +17,14 @@ Never send real messages; only sandbox outbox is available. Ask for clarificatio
 Dates in tools are UTC inclusive start/exclusive end. Respond in the user's language.
 """
 
-def run_agent(provider,config,catalog,store,messages,recorder,identity="viewer",approvals=(),call_budget=None):
+def run_agent(provider,config,catalog,store,messages,recorder,identity="viewer",approvals=(),call_budget=None,*,mode="full",context=None):
+    if mode not in ("full","first-route"):
+        raise ValueError("invalid execution mode")
+    if mode=="first-route" and store is not None:
+        raise ValueError("replay must not receive a business store")
+    if mode=="full" and store is None:
+        raise ValueError("full execution requires a store")
+    started=monotonic()
     dispatch=Dispatcher(catalog,store,identity,approvals)
     original=[dict(m) for m in messages]
     if any(m.get("role") not in ("user","assistant") or not isinstance(m.get("content"),str) for m in original):
@@ -27,11 +35,13 @@ def run_agent(provider,config,catalog,store,messages,recorder,identity="viewer",
     tool_calls=0
     usage={"prompt_tokens":0,"completion_tokens":0}
     first_status=None
+    route_checkpoint=None
+    prefix=[]
     status="STEP_LIMIT"
     answer=None
     errors=[]
     limit=min(config.max_calls,config.max_calls if call_budget is None else call_budget)
-    recorder.record("start",execution_kind=provider.kind,identity=identity,config=asdict(config),
+    recorder.record("start",execution_kind=provider.kind,mode=mode,context=context or {},identity=identity,config=asdict(config),
                     catalog_hash=catalog.fingerprint(),messages=history,approvals_count=len(approvals))
     for step in range(config.max_steps):
         if calls>=limit:
@@ -39,6 +49,8 @@ def run_agent(provider,config,catalog,store,messages,recorder,identity="viewer",
             break
         available=definitions(dispatch.visible())
         recorder.record("model_request",step=step,tools=available)
+        if route_checkpoint is None:
+            prefix.append({"event":"request","tools":available})
         calls+=1
         try:
             response=provider.generate(history,available)
@@ -51,6 +63,8 @@ def run_agent(provider,config,catalog,store,messages,recorder,identity="viewer",
                 raise ValueError("invalid or repeated tool call ids")
             previous_call_ids.update(ids)
             recorder.record("model_response",step=step,**response)
+            if route_checkpoint is None:
+                prefix.append({"event":"response","calls":[c["function"] for c in raw_calls],"content":msg.get("content"),"finish_reason":response.get("finish_reason")})
             for key in usage:
                 usage[key]+=(response.get("usage") or {}).get(key,0) or 0
         except Exception as exc:  # noqa: BLE001 - infrastructure boundary
@@ -82,11 +96,21 @@ def run_agent(provider,config,catalog,store,messages,recorder,identity="viewer",
                 args=json.loads(call["function"]["arguments"])
                 if name not in allowed:
                     raise ValueError("tool unavailable")
+                if name=="activate_skill":
+                    skill=dispatch.validate_activation(args)
+                    dispatch.first_route=skill
+                    first_status="ROUTED"
+                    route_checkpoint={"model_calls":calls,"tool_calls":tool_calls,"usage":dict(usage),"elapsed_ms":round((monotonic()-started)*1000)}
+                    recorder.record("first_route",skill=skill,checkpoint=route_checkpoint)
+                    if mode=="first-route":
+                        status="ROUTED"
+                        recorder.record("replay_stop",tool_call_id=call["id"],skill=skill)
+                        break
                 result=dispatch.invoke(name,args)
             except (ValueError,KeyError,TypeError) as exc:
                 result={"error":"INVALID_ARGUMENTS","message":str(exc)[:300]}
                 errors.append({"tool":name,"error":"INVALID_ARGUMENTS"})
-                if name=="activate_skill":
+                if name=="activate_skill" and first_status is None:
                     first_status="INVALID_ARGUMENTS"
                     fatal=True
             except Exception as exc:  # noqa: BLE001 - infrastructure boundary
@@ -94,21 +118,25 @@ def run_agent(provider,config,catalog,store,messages,recorder,identity="viewer",
                 recorder.record("infra_error",error_type=type(exc).__name__,tool=name)
                 fatal=True
                 break
-            if dispatch.first_route and first_status is None:
-                first_status="ROUTED"
-                recorder.record("first_route",skill=dispatch.first_route)
+            if route_checkpoint is None:
+                prefix.append({"event":"tool_result","tool":name,"result":result})
             if isinstance(result,dict) and "error" in result:
                 errors.append({"tool":name,"error":result["error"]})
             recorder.record("tool_result",tool_call_id=call["id"],tool=name,result=result)
             history.append({"role":"tool","tool_call_id":call["id"],"content":json.dumps(result,ensure_ascii=False)})
+        if mode=="first-route" and status=="ROUTED":
+            break
         if fatal:
             if status!="INFRA_ERROR":
                 status="INVALID_ARGUMENTS"
             break
     route_status=first_status or status
+    if route_checkpoint is None:
+        route_checkpoint={"model_calls":calls,"tool_calls":tool_calls,"usage":dict(usage),"elapsed_ms":round((monotonic()-started)*1000)}
     recorder.record("terminal",status=status,first_route=dispatch.first_route,route_status=route_status,
                     answer=answer,errors=errors)
-    return recorder.finish({"execution_kind":provider.kind,"mode":"full","config":asdict(config),"identity":identity,
+    return recorder.finish({"execution_kind":provider.kind,"mode":mode,"context":context or {},"config":asdict(config),"identity":identity,
+                            "route_checkpoint":route_checkpoint,"prefix":prefix,"elapsed_ms":round((monotonic()-started)*1000),
                             "catalog_hash":catalog.fingerprint(),"status":status,"first_route":dispatch.first_route,
                             "route_status":route_status,"answer":answer,"errors":errors,"model_calls":calls,
                             "tool_calls":tool_calls,"usage":usage})

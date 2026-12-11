@@ -79,6 +79,13 @@ class Dispatcher:
     def approved(self,name,args):
         return self.identity=="operator" and canonical({"tool":name,"arguments":args}) in self.approvals
 
+    def validate_activation(self,args):
+        validate("activate_skill",args)
+        skill=args["name"]
+        if skill not in self.permitted() or skill not in self.seen:
+            raise ValueError("skill unavailable or description not discovered")
+        return skill
+
     def invoke(self,name,args):
         if name not in self.visible():
             raise ValueError("tool not available in current skill")
@@ -96,11 +103,10 @@ class Dispatcher:
             self.seen.add(skill)
             return self.catalog.read(skill)
         if name=="activate_skill":
-            skill=args["name"]
-            if skill not in self.permitted() or skill not in self.seen:
-                raise ValueError("skill unavailable or description not discovered")
+            skill=self.validate_activation(args)
+            self.first_route=skill
             body=self.catalog.activate(skill)
-            self.active=self.first_route=skill
+            self.active=skill
             return {"skill":skill,"instructions":body}
         if name in MUTATIONS and not self.approved(name,args):
             return {"error":"CONFIRMATION_REQUIRED","preview":{"tool":name,"arguments":args},
