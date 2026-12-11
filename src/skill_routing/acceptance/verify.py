@@ -7,7 +7,13 @@ from skill_routing.acceptance.holdout import assert_execution, load_holdout
 from skill_routing.diagnosis.bundle import load_bundle, read_json, require
 from skill_routing.domain.store import Store
 from skill_routing.evaluation.regression import gate, pair_reports
-from skill_routing.harness.snapshot import FrozenCatalog, digest, execution_hash, load_snapshot, verify_snapshot
+from skill_routing.harness.snapshot import (
+    FrozenCatalog,
+    digest,
+    execution_hash,
+    load_snapshot,
+    verify_snapshot,
+)
 from skill_routing.memory.store import scope
 from skill_routing.optimizer.direction import verify_hash
 from skill_routing.runtime.agent import run_agent

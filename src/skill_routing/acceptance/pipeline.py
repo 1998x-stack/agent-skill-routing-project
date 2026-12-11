@@ -8,7 +8,12 @@ from skill_routing.domain.store import Store
 from skill_routing.evaluation.regression import gate, pair_reports
 from skill_routing.evaluation.regression_pipeline import _replay
 from skill_routing.harness.preflight import preflight
-from skill_routing.harness.snapshot import FrozenCatalog, create_snapshot, digest, execution_hash
+from skill_routing.harness.snapshot import (
+    FrozenCatalog,
+    create_snapshot,
+    digest,
+    execution_hash,
+)
 from skill_routing.memory.store import scope
 from skill_routing.optimizer.direction import verify_hash
 from skill_routing.optimizer.pipeline import write_json

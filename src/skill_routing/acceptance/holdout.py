@@ -1,4 +1,6 @@
 """Independent local holdout contract and full-sandbox assertions."""
+import re
+from collections import Counter
 from hashlib import sha256
 from pathlib import Path
 
@@ -6,7 +8,7 @@ from skill_routing.diagnosis.bundle import read_json, require
 from skill_routing.evaluation.baseline import load_cases
 from skill_routing.harness.snapshot import digest
 from skill_routing.optimizer.direction import verify_hash
-from skill_routing.runtime.tools import MUTATIONS, validate
+from skill_routing.runtime.tools import MUTATIONS, SKILL_TOOLS, validate
 
 
 def request_key(case):
@@ -40,15 +42,21 @@ def load_holdout(seal,manifest_path,holdout_path,development,validation):
     for c in hold:
         spec=c["e2e"]
         require(set(spec)=={"expected_db_hash","required_tools","allowed_mutations","answer_review_required"} and spec["answer_review_required"] is True,"full E2E contract required")
-        require(isinstance(spec["expected_db_hash"],str) and len(spec["expected_db_hash"])==64,"expected DB hash required")
+        require(isinstance(spec["expected_db_hash"],str) and re.fullmatch(r"[a-f0-9]{64}",spec["expected_db_hash"]),"expected DB hash required")
         for name in ("required_tools","allowed_mutations"):
             require(isinstance(spec[name],list),"invalid E2E tools")
             for call in spec[name]:
                 require(set(call)==({"tool","arguments","result_hash"} if name=="required_tools" else {"tool","arguments"}),"exact tool call required")
                 if name=="required_tools":
-                    require(isinstance(call["result_hash"],str) and len(call["result_hash"])==64,"required tool result hash missing")
+                    require(isinstance(call["result_hash"],str) and re.fullmatch(r"[a-f0-9]{64}",call["result_hash"]),"required tool result hash missing")
                 validate(call["tool"],call["arguments"])
         require(all(call["tool"] in MUTATIONS and call in c.get("approvals",[]) and c["identity"]=="operator" for call in spec["allowed_mutations"]),"unapproved expected mutation")
+        required=[{k:v for k,v in call.items() if k!="result_hash"} for call in spec["required_tools"]]
+        require(all(call in required for call in spec["allowed_mutations"]),"expected mutation lacks required result hash")
+        if c["expected_status"]=="ROUTED":
+            require(any(call["tool"] in {t for tools in SKILL_TOOLS.values() for t in tools} for call in required),"routed case requires business tool assertion")
+        else:
+            require(not required and not spec["allowed_mutations"] and not c.get("approvals"),"no-route case cannot require business execution")
         mutations.update(call["tool"] for call in spec["allowed_mutations"])
     require(mutations==MUTATIONS,"holdout must exercise all three approved mutation tools")
     return hold,hh,manifest
@@ -89,7 +97,7 @@ def assert_execution(case,result,events,db_hash,before_hash):
         reasons.append("unapproved_database_change")
     if sorted(map(canonical,actual_mutations))!=sorted(map(canonical,expected)):
         reasons.append("mutation_scope_mismatch")
-    if not set(map(canonical,spec["required_tools"]))<=set(map(canonical,successful_results)):
+    if Counter(map(canonical,spec["required_tools"]))-Counter(map(canonical,successful_results)):
         reasons.append("required_tool_missing")
     return {"case_id":case["case_id"],"run_id":result["run_id"],"passed":not reasons,"reasons":reasons,
             "db_hash":db_hash,"before_hash":before_hash,"successful_tools":successful_results,"answer_review":"pending"}

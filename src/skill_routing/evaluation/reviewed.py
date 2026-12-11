@@ -27,12 +27,14 @@ def load_reviewed(root,diagnosis_dir,rewrite_dir,dataset,catalog):
     require(read_json(directory/"control.overlay.json")==control and digest(control)==report["control_overlay_hash"],"control overlay mismatch")
     by_id={d["direction_id"]:d for d in plan}
     seen=set()
+    seen_arms=set()
     accepted=[]
     for record in report["records"]:
         arm=record["arm"]
         did=record["direction_id"]
-        require(re.fullmatch(r"arm-[0-9]{3}",arm) and did in by_id and did not in seen,"invalid arm or direction")
+        require(re.fullmatch(r"arm-[0-9]{3}",arm) and did in by_id and did not in seen and arm not in seen_arms,"invalid arm or direction")
         seen.add(did)
+        seen_arms.add(arm)
         folder=directory/arm
         require(read_json(folder/"record.json")==record and read_json(folder/"direction.json")==by_id[did],"arm record mismatch")
         if record["status"]!="review_approved_pending_regression":

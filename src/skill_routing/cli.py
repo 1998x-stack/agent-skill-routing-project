@@ -28,7 +28,7 @@ from skill_routing.runtime.agent import run_agent
 from skill_routing.runtime.provider import Config, DeepSeek
 from skill_routing.search.budget import Limits
 from skill_routing.search.pipeline import search
-from skill_routing.trajectory.recorder import Recorder
+from skill_routing.trajectory.recorder import Recorder, redact
 
 
 def main(argv=None):
@@ -325,7 +325,8 @@ def main(argv=None):
         return 2 if isinstance(result,dict) and (result.get("status") in ("INFRA_ERROR","BUDGET_LIMIT","partial","failed","INVALID_ARGUMENTS","STEP_LIMIT","INCOMPLETE_RESPONSE","projection_rejected","projection_review_failed","rejected_or_blocked","rejected_answer_review")) else 0
     except Exception as exc:  # noqa: BLE001 - CLI boundary, fail closed
         # Configuration errors are printed, provider failures are captured in run traces.
-        print(f"{type(exc).__name__}: {exc}" if isinstance(exc,ValueError) else type(exc).__name__,file=sys.stderr)
+        # Never echo arbitrary SDK/validation text containing the configured key.
+        print(redact(f"{type(exc).__name__}: {exc}") if isinstance(exc,ValueError) else type(exc).__name__,file=sys.stderr)
         return 2
 
 if __name__=="__main__":
