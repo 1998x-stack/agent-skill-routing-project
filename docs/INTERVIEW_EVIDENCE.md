@@ -15,7 +15,7 @@
 | 05 | [48746049384](https://github.com/1998x-stack/agent-skill-routing-project/actions/runs/48746049384) | 94 | 保护例、配对、2x2 因子 |
 | 06 | [48755687977](https://github.com/1998x-stack/agent-skill-routing-project/actions/runs/48755687977) | 109 | Pareto-inspired coverage、DAG |
 | 07 | [48757240094](https://github.com/1998x-stack/agent-skill-routing-project/actions/runs/48757240094) | 124 | 生命周期、独立验收 |
-| Audit | Final audit CI links in FINAL_AUDIT.md | See verified audit record | 重放验收、依赖锁定、反篡改 |
+| Audit | [48762299485](https://github.com/1998x-stack/agent-skill-routing-project/actions/runs/48762299485) | 133 | 重放验收、依赖锁定、反篡改 |
 
 ## 实测后补充的证据表（目前不得填造数值）
 

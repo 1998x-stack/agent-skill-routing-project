@@ -55,3 +55,10 @@ Runtime sees task messages, visible metadata, tools and approvals, not labels or
 6. Record actual run IDs, scores, costs and limitations. Only then consider v1.0.0.
 
 See RUNBOOK.md and INTERVIEW_EVIDENCE.md. No secret in CI or tracked files.
+
+## Verified audit engineering evidence
+
+- Code commit `bf63138da3cbb9e49664e287207b9f16f963b7d9`. [GitHub Actions run 48762299485](https://github.com/1998x-stack/agent-skill-routing-project/actions/runs/48762299485): Python 3.11 133 passed in 2.48s, Python 3.12 133 passed in 3.14s. Ruff, exact dependency versions, pip check, unified offline plan, earlier CLI and fake-key checks passed. Prior 124 + 9 new test instances. Earlier audit CI 48761577144 passed 132 on both versions; run 48762175534 failed import ordering in added integration test, fixed in the final code commit.
+- New integration test exercises the actual development replay, full baseline, diagnosis, rewrite, paired regression, two-strategy search, pending memory ingestion and candidate seal across real temporary artifacts with only the provider replaced by an offline transport double. It is not live model evidence. Full deterministic tool/DB trace replay rejects rehashed tampered output. Other tests cover config, baseline metadata, overlay text, one-use review and execution identity. No real API experiment or private holdout was executed.
+- The example offline experiment plan observed 38 dev / 26 validation cases and 93,672 worst-case reserved model calls (theoretical, not spend). Explicit price estimates and live opt-in required. Audit adds a unified bounded research runner, not an autonomous release workflow.
+- Acceptance decision: offline audit eligible for main. Keep original phase branches immutable. Do not create v1.0.0 or promote an optimized candidate until actual scientific acceptance. PDF binary SHA-256 independently rechecked in local session; direct GitHub upload unavailable due to DNS/network and connector binary transfer limits. The PDF is not present in repository.

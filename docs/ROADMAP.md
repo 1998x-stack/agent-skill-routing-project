@@ -85,3 +85,7 @@ Prefer merge commits for preserved ancestry. After a merge, main and phase may h
 - Dataset/snapshot/candidate hashes and paired coverage
 - Results, failure examples, counterexamples and unresolved blockers
 - Acceptance decision, reviewer, PR link, accepted SHA and rollback target
+
+## Post-phase final engineering audit
+
+The `audit/final-engineering` branch follows Phase 07 without rewriting the seven historical phase branches. It hardens execution identity, full evidence reconstruction, final-review lifecycle, exact dependency version lock and bounded research entry point. See FINAL_AUDIT.md, RUNBOOK.md and INTERVIEW_EVIDENCE.md. Audit implementation acceptance remains distinct from blocked live scientific acceptance; no v1.0.0 tag or candidate promotion.
