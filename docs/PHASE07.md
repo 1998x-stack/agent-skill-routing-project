@@ -1,6 +1,6 @@
 # Phase 07 — Experience memory and final acceptance
 
-Status: implementation; offline CI evidence recorded separately. No live model search, memory gain, independent holdout, or release has been measured. This completes the engineering pathway, not the scientific acceptance.
+Status: offline-tested implementation; live acceptance blocked. No live model search, memory gain, independent holdout, or release has been measured. This completes the engineering pathway, not the scientific acceptance.
 
 ## Architecture
 
@@ -67,3 +67,11 @@ Finalize validates answer review coverage, trace hashes, manifest identity and v
 ## Limits and acceptance
 
 Valid DeepSeek credentials, real upstream artifacts, independently reviewed private holdout, human answer review and repeated trials are prerequisites. No live success claims or auto-promotion. Public project is reproducible engineering with offline fixtures, not verified accuracy or original research replication. Existing PDF binary upload and dependency lock remain pending. The original article's reported accuracy is not a project metric.
+
+## Verified offline engineering evidence
+
+- Source commit: `51b9a58bd8f90ed2fc1ab3cfd076fc6ba3a1a55c`.
+- [GitHub Actions run 48757240094](https://github.com/1998x-stack/agent-skill-routing-project/actions/runs/48757240094): Python 3.11 passed 124 tests in 2.47s; Python 3.12 passed 124 tests in 3.58s. Ruff, memory and acceptance CLI help, SQLite memory-list smoke and earlier fake-key rejection passed. 109 prior tests plus 15 new Phase 07 tests.
+- Initial CI 48757118302 failed two import-format checks, fixed in source commit above. Final full CI passed on both versions.
+- Tests cover content-addressed deduplication, pending/approved/revoked/superseded lifecycle, frozen memory snapshots, structured retrieval filters, contradictory negative evidence, memory tampering, diagnostic/writer-only advisory context, exact E2E tool results and database postconditions, unexpected mutation, independent holdout contract checks, seal tamper, call reservation and one-use ledger, human answer gate and local rollback drill. Test data and transport doubles are not live provider observations. Full historical ingestion, search DAG reconstruction and external holdout execution remain live-artifact-dependent; tests exercise component contracts rather than certify an end-to-end live experiment.
+- Acceptance: seven cumulative offline engineering phases eligible for main. No real API results, human-reviewed independent holdout, memory benefit, final candidate promotion or production deployment. PDF upload and dependency lock remain pending.
