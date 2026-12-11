@@ -12,6 +12,7 @@ from skill_routing.runtime.agent import run_agent
 from skill_routing.runtime.provider import Config, DeepSeek
 from skill_routing.trajectory.recorder import Recorder
 
+
 def main(argv=None):
     p=argparse.ArgumentParser(prog="routing")
     p.add_argument("--skills",default="skills")
