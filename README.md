@@ -6,7 +6,7 @@
 
 ## Current status / 当前状态
 
-**Phase 06 complementary search implemented and offline-tested — live acceptance pending.** 已实现六个业务 Skill、SQLite 沙箱、DeepSeek 工具调用循环、业务权限、轨迹和基线 CLI。离线测试与真实模型结果分别记录。原文 31/34（91.18%）不是本仓库成绩。
+**All seven phases implemented and offline-tested — live scientific acceptance pending.** 已实现六个业务 Skill、SQLite 沙箱、DeepSeek 工具调用循环、业务权限、轨迹和基线 CLI。离线测试与真实模型结果分别记录。原文 31/34（91.18%）不是本仓库成绩。
 
 ## Why this project?
 
@@ -142,3 +142,15 @@ uv run routing search --run-dir artifacts/replay-v1 --diagnosis-dir artifacts/di
 ```
 
 Reconstruct Phase 05 passing candidates, then independently re-evaluate root and seed candidates in each strategy. Greedy mutates the current champion; complementary search can retain nondominated per-case coverage and merge compatible parents, with fresh review and full replay. Both use equal limits; actual spend may differ. Seal development winner before validation. Live search requires real credentials and explicit price estimates. See [Phase 06 runbook](docs/PHASE06.md).
+
+
+## Phase 07 — experience memory and final acceptance
+
+Import reconstructed development-only evidence, review and approve experience explicitly, compare memory OFF/ON with equal limits and no warm-start seeds. Seal a reconstructed validation-eligible candidate before an external holdout is opened. Require an independently reviewed, hash-locked dataset, exact full-tool/DB postconditions, and manual answer review. No automatic deployment. See [Phase 07 runbook](docs/PHASE07.md).
+
+```sh
+uv run routing memory-list --memory-db artifacts/experience.sqlite
+uv run routing memory-compare --help
+uv run routing seal-candidate --help
+uv run routing accept-holdout --help
+```

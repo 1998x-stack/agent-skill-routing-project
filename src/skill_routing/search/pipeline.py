@@ -16,7 +16,7 @@ STRATEGIES=("greedy","complementary")
 
 
 def run_strategy(strategy,folder,root_metadata,seeds,cases,dh,dataset,snapshot,validation,vh,validation_dataset,
-                 validation_snapshot,catalog,config,factory,limits,concurrency):
+                 validation_snapshot,catalog,config,factory,limits,concurrency,*,mutator=None):
     require(strategy in STRATEGIES,"unknown strategy")
     folder.mkdir()
     meter=Meter(limits)
@@ -94,7 +94,7 @@ def run_strategy(strategy,folder,root_metadata,seeds,cases,dh,dataset,snapshot,v
                             metadata,record["status"]=merge(provider,root,[pool.nodes[h] for h in parents],combined,snapshot,catalog,path)
                         else:
                             bundle=load_bundle(paths[parent.candidate_hash],dataset,catalog)
-                            metadata,record["status"]=mutate(provider,bundle,parent,catalog,path)
+                            metadata,record["status"]=(mutator or mutate)(provider,bundle,parent,catalog,path)
                     except Exception as exc:  # noqa: BLE001 - keep failed attempts
                         record.update(status="proposal_failed",error_type=type(exc).__name__)
                     finally:
