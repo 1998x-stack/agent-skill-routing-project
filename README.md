@@ -6,7 +6,7 @@
 
 ## Current status / 当前状态
 
-**Phase 01 implemented and offline-tested — live acceptance pending.** 已实现六个业务 Skill、SQLite 沙箱、DeepSeek 工具调用循环、业务权限、轨迹和基线 CLI。离线测试与真实模型结果分别记录。原文 31/34（91.18%）不是本仓库成绩。
+**Phase 02 first-route replay implemented and offline-tested — live acceptance pending.** 已实现六个业务 Skill、SQLite 沙箱、DeepSeek 工具调用循环、业务权限、轨迹和基线 CLI。离线测试与真实模型结果分别记录。原文 31/34（91.18%）不是本仓库成绩。
 
 ## Why this project?
 
@@ -83,7 +83,7 @@ uv run routing run --live --identity operator --query '在当前会话展示10�
 uv run routing eval --live --limit 6 --repeat 1 --max-calls 80
 ```
 
-See [Phase 01 runbook](docs/PHASE01.md) for tool approvals, traces, scheduler, dataset and known limitations. No live metrics have been measured with a fake key. First-route replay is introduced in Phase 02.
+See [Phase 01 runbook](docs/PHASE01.md) for tool approvals, traces, scheduler, dataset and known limitations. No live metrics have been measured with a fake key. Phase 02 adds first-route replay using the same Agent Loop. See [Phase 02 runbook](docs/PHASE02.md).
 
 ## References
 
@@ -94,3 +94,14 @@ See [Phase 01 runbook](docs/PHASE01.md) for tool approvals, traces, scheduler, d
 - [TextReg](https://arxiv.org/abs/2605.21318v2)
 
 References motivate engineering choices; no claim of full algorithm reproduction. See the experiment protocol before reporting any metric.
+
+## Phase 02 — frozen replay
+
+```sh
+uv run routing freeze --snapshot artifacts/dev-v1.json
+uv run routing preflight --snapshot artifacts/dev-v1.json
+# Real API key required for replay; offline freeze/preflight need no key.
+uv run routing replay --live --snapshot artifacts/dev-v1.json --output artifacts/replay-v1
+```
+
+Freeze captures the initial descriptions and environment; optional description-only overlay produces a new candidate hash, not a new environment hash. CLI requires matching dataset and repeat/limit settings. Compare full mode and replay with the same snapshot and budgets. See [docs/PHASE02.md](docs/PHASE02.md).

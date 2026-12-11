@@ -1,6 +1,6 @@
 # Seven-phase implementation roadmap
 
-All phases below are planned. This document is the design baseline, not seven completed releases. Each phase must independently run from its own checkout. Preserve cumulative ancestry and immutable evidence. Use one PR per phase or multiple scoped PRs on the phase branch before final integration; retain phase branches permanently.
+Phases 01 and 02 have implementation branches; Phase 02 offline acceptance is recorded separately. This document is the cumulative roadmap, not seven completed experimental releases. Each phase must independently run from its own checkout. Preserve cumulative ancestry and immutable evidence. Use one PR per phase or multiple scoped PRs on the phase branch before final integration; retain phase branches permanently.
 
 ```mermaid
 flowchart LR

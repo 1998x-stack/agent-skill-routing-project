@@ -1,4 +1,4 @@
-name: Phase 01 offline verification
+name: Agent routing offline verification
 on:
   push:
     branches: [main, 'phase/**']
@@ -11,6 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
+      fail-fast: false
       matrix:
         python: ['3.11', '3.12']
     steps:
@@ -24,8 +25,13 @@ jobs:
       - run: |
           routing validate-catalog
           routing seed --db artifacts/ci.sqlite
+          routing freeze --limit 6 --repeat 1 --snapshot artifacts/ci-snapshot.json
+          routing preflight --limit 6 --repeat 1 --snapshot artifacts/ci-snapshot.json
+          routing preflight --limit 6 --repeat 1 --snapshot artifacts/ci-snapshot.json --overlay examples/description-overlay.example.json
       - name: Reject fake key
         env:
           DEEPSEEK_API_KEY: sk-fake-replace-me
         run: |
           if routing run --live --query 'test'; then exit 1; fi
+          if routing replay --live --limit 6 --repeat 1 --snapshot artifacts/ci-snapshot.json --output artifacts/ci-live; then exit 1; fi
+          test ! -e artifacts/ci-live

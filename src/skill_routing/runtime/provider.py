@@ -36,6 +36,9 @@ class DeepSeek:
         self.config=config
         self.client=OpenAI(api_key=key,base_url=config.base_url,timeout=config.timeout,max_retries=0)
 
+    def close(self):
+        self.client.close()
+
     def generate(self,messages,tools):
         params={"model":self.config.model,"messages":messages,"max_tokens":self.config.max_tokens,
                 "extra_body":{"thinking":{"type":"disabled"}},"stream":False}

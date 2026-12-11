@@ -43,14 +43,7 @@ class Catalog:
         return {"name":m.name,"description":m.description}
 
     def search(self,query):
-        tokens=query.casefold().split()
-        rows=[]
-        for name,m in self.skills.items():
-            text=(name+" "+m.description).casefold()
-            score=sum(t in text for t in tokens)
-            if score:
-                rows.append((-score,name))
-        return [self.read(n) for _,n in sorted(rows)]
+        return search_metadata([self.read(n) for n in self.names()],query)
 
     def activate(self,name):
         m=self.skills[name]
@@ -61,3 +54,15 @@ class Catalog:
 
     def fingerprint(self):
         return sha256("\n".join(f"{n}:{m.digest}" for n,m in self.skills.items()).encode()).hexdigest()
+
+
+def search_metadata(metadata, query):
+    """Shared deterministic retrieval for live and frozen metadata."""
+    tokens=query.casefold().split()
+    rows=[]
+    for m in metadata:
+        text=(m["name"]+" "+m["description"]).casefold()
+        score=sum(t in text for t in tokens)
+        if score:
+            rows.append((-score,m["name"],m))
+    return [dict(m) for _,_,m in sorted(rows,key=lambda x:(x[0],x[1]))]
