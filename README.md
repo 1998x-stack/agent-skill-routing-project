@@ -6,7 +6,7 @@
 
 ## Current status / 当前状态
 
-**All seven phases implemented and offline-tested — live scientific acceptance pending.** 已实现六个业务 Skill、SQLite 沙箱、DeepSeek 工具调用循环、业务权限、轨迹和基线 CLI。离线测试与真实模型结果分别记录。原文 31/34（91.18%）不是本仓库成绩。
+**Seven phases implemented and final engineering audit offline-tested — live scientific acceptance pending.** 已实现六个业务 Skill、SQLite 沙箱、DeepSeek 工具调用循环、业务权限、轨迹和基线 CLI。离线测试与真实模型结果分别记录。原文 31/34（91.18%）不是本仓库成绩。
 
 ## Why this project?
 
@@ -68,12 +68,15 @@ flowchart LR
 ## Phase 01 quick start
 
 ```sh
-uv sync --extra dev
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-ci.lock
+python -m pip install --no-deps --no-build-isolation -e .
 cp .env.example .env
-uv run routing validate-catalog
-uv run routing seed
-uv run pytest -q
-uv run ruff check src tests
+routing validate-catalog
+routing seed
+pytest -q
+ruff check src tests scripts
 ```
 
 Edit .env locally with your real DeepSeek key. The example value is fake and rejected before API calls. Default model: deepseek-flash, non-thinking tool calling. No real notifications or real customer data.
@@ -154,3 +157,26 @@ uv run routing memory-compare --help
 uv run routing seal-candidate --help
 uv run routing accept-holdout --help
 ```
+
+## Reproducible audit setup (Linux, Python 3.11/3.12)
+
+```sh
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-ci.lock
+python -m pip install --no-deps --no-build-isolation -e .
+python -m pip check
+python scripts/verify_lock.py
+ruff check src tests scripts
+pytest -q
+```
+
+Use the active environment's `routing` command. Previous phase documentation uses `uv run`; after installing this exact version lock, use `routing` directly or `uv run --no-sync routing` to avoid silent re-resolution. This is a version lock for Linux Python 3.11/3.12, not a cryptographically hash-pinned wheel lock or universal platform lock. See [Final Engineering Audit](docs/FINAL_AUDIT.md).
+
+### Unified research entry point
+
+```sh
+routing experiment --config configs/experiment.example.json --output artifacts/experiment-plan
+```
+
+Plan is offline. Live execution requires explicit prices, real API credentials, and a separately reviewed budget. See [runbook](docs/RUNBOOK.md) and [interview evidence](docs/INTERVIEW_EVIDENCE.md). Human experience approval and independent holdout remain separate.

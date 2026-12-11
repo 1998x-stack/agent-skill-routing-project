@@ -58,11 +58,11 @@ uv run routing accept-holdout --seal artifacts/sealed.json --manifest /private/h
 Only trusted evaluator may execute plan or live holdout. Live adds --live and explicit price estimates, new output path. Requires worst-case call reservation (7 x cases x per-run cap), 3 route repeats each for root and candidate + 1 complete candidate full execution per case. The local ledger is consumed before first model call, even if aborted; no reuse of that dataset in same ledger. Do not reset or bypass ledger; it is not a distributed access-control guarantee. Holdout data and raw artifacts remain private. No tuning on results; any new selection needs new unseen holdout. A failed or incomplete gate prevents full execution or release. Require positive paired holdout majority gain, critical unanimity, no protected regression. Full mode uses same frozen metadata and original runtime with fresh seeded SQLite per request, checks terminal status (not just first activation), expected tool calls + exact result hashes, database postcondition, no extra successful mutation, no unapproved state change, nonempty final response. Full answer accuracy is separately reviewed by a human, not inferred from tool calls. One full execution per case is a bounded test, not a reliability guarantee.
 
 ```sh
-uv run routing finalize --acceptance-dir artifacts/holdout-v1 --review /private/answer-review.json --output artifacts/release-v1
+routing finalize --acceptance-dir artifacts/holdout-v1 --review /private/answer-review.json --manifest /private/holdout-manifest.json --holdout /private/holdout.jsonl --output artifacts/release-v1
 uv run routing rollback-drill --release artifacts/release-v1/release.json --output artifacts/rollback-v1
 ```
 
-Finalize validates answer review coverage, trace hashes, manifest identity and verdicts; all must pass. Release eligibility is local research status only. Rollback drill writes immutable candidate/root metadata pointer snapshots and verifies root hash; no production deployment or source edits. Real deployment is out of scope. No successful experimental release if any gate blocked.
+After the final engineering audit, finalize reloads the original independent holdout and revalidates complete paired replay plus deterministic full execution from recorded model turns, without new API calls. It binds the exact execution environment and consumes one final-review decision, including a rejection; all answers must pass. Release eligibility is local research status only. Rollback drill writes immutable candidate/root metadata pointer snapshots and verifies root hash; no production deployment or source edits. Real deployment is out of scope. No successful experimental release if any gate blocked.
 
 ## Limits and acceptance
 

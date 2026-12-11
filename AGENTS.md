@@ -13,7 +13,7 @@ This repository independently reconstructs a published skill-routing optimizatio
 
 ## Runtime rules
 
-- Python 3.11+; uv-managed locked dependencies; typed dataclasses or Pydantic at boundaries; pytest. SQLite transactions and per-run temporary databases.
+- Python 3.11+; exact CI dependency version lock (Linux/Python 3.11–3.12); typed dataclasses or Pydantic at boundaries; pytest. SQLite transactions and per-run temporary databases.
 - Use a real provider SDK tool-call protocol in the live adapter. Keep provider-specific messages, tool call IDs, ordering and errors intact. Model must select from discovery metadata; expected labels are evaluator-only.
 - No heuristic router disguised as LLM. No hidden expected-route injections, no fixed answers in fixtures, no editing fixtures to favor a candidate.
 - The same runtime loop supports full and first-route modes. First-route intercepts valid activation before any Skill body/business execution; no external side effects.
@@ -34,11 +34,15 @@ Phase names are listed in ROADMAP. Branch each phase from the latest reviewed ma
 ## Target checks (introduced by phases)
 
 ```sh
-uv sync --locked
-uv run ruff check .
-uv run pytest -q
-uv run routing validate-catalog
-uv run routing preflight --config configs/replay.toml
+python -m pip install -r requirements-ci.lock
+python -m pip install --no-deps --no-build-isolation -e .
+python -m pip check
+python scripts/verify_lock.py
+ruff check src tests scripts
+pytest -q
+routing validate-catalog
+routing freeze --snapshot artifacts/audit-preflight.json
+routing preflight --snapshot artifacts/audit-preflight.json
 ```
 
-Commands are design targets until implementation exists. CI runs offline checks without secrets; real-model evaluation is a separate opt-in run with a call/token/cost cap. Tests must cover invalid args, timeout, parallel calls, partial failure, prompt injection, authorization, fixture drift, zero side effects in replay and idempotency. Every phase PR includes scope, design tradeoffs, actual test evidence and remaining limitations.
+The audit lock is exact-version pinned, not hash-pinned; Linux Python 3.11/3.12 are the tested target. Do not use uv sync to silently resolve new versions during a locked experiment. CI runs offline checks without secrets; real-model evaluation is a separate opt-in run with a call/token/cost cap. Tests must cover invalid args, timeout, parallel calls, partial failure, prompt injection, authorization, fixture drift, zero side effects in replay and idempotency. Every phase PR includes scope, design tradeoffs, actual test evidence and remaining limitations.

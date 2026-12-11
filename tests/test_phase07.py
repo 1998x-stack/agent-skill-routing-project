@@ -15,7 +15,7 @@ from skill_routing.acceptance.pipeline import (
     finalize,
     rollback_drill,
 )
-from skill_routing.harness.snapshot import digest
+from skill_routing.harness.snapshot import digest, execution_hash
 from skill_routing.memory.retrieve import retrieve
 from skill_routing.memory.store import ExperienceStore, scope
 from skill_routing.runtime.provider import Config
@@ -184,7 +184,7 @@ def test_external_holdout_manifest_requires_real_review_and_disjoint_families(tm
         hold.append({"case_id":f"h{i}","messages":[{"role":"user","content":f"test fixture {i}"}],
                      "allowed_routes":[route] if route else [],"expected_status":"ROUTED" if route else "NO_ROUTE",
                      "identity":"viewer" if i==0 else "operator","protected":True,"criticality":"critical","approvals":calls,
-                     "e2e":{"expected_db_hash":"a"*64,"required_tools":[],"allowed_mutations":calls,"answer_review_required":True}})
+                     "e2e":{"expected_db_hash":"a"*64,"required_tools":[{**c,"result_hash":"b"*64} for c in calls] if calls else ([{"tool":"aggregate_orders","arguments":{"filters":{}},"result_hash":"b"*64}] if route else []),"allowed_mutations":calls,"answer_review_required":True}})
     hh=dataset(hp,hold)
     manifest={"schema_version":1,"reviewer":"fixture human","review_statement":"independent human review completed before candidate selection",
               "development_hash":dh,"validation_hash":vh,"holdout_hash":hh,
@@ -209,7 +209,7 @@ def test_external_holdout_manifest_requires_real_review_and_disjoint_families(tm
 def seal_fixture():
     root={"q":"old"}
     candidate={"q":"new"}
-    s={"schema_version":1,"status":"sealed_before_holdout","root_hash":digest(root),"candidate_hash":digest(candidate),
+    s={"schema_version":2,"execution_hash":"a"*64,"status":"sealed_before_holdout","root_hash":digest(root),"candidate_hash":digest(candidate),
        "root_metadata":root,"candidate_metadata":candidate,"scope":"scope"}
     s["seal_hash"]=digest(s)
     return s
@@ -232,6 +232,7 @@ def test_acceptance_plan_and_one_use_ledger(monkeypatch,tmp_path):
     monkeypatch.setattr("skill_routing.acceptance.pipeline.load_holdout",lambda *args:(cs,"holdout",{}))
     monkeypatch.setattr("skill_routing.acceptance.pipeline.create_snapshot",lambda *args:snapshot)
     monkeypatch.setattr("skill_routing.acceptance.pipeline.scope",lambda *args:"scope")
+    monkeypatch.setattr("skill_routing.acceptance.pipeline.execution_hash",lambda *args:seal["execution_hash"])
     monkeypatch.setattr("skill_routing.acceptance.pipeline.preflight",lambda *args:{"status":"passed"})
     def replay(*args):
         overlay=args[-3]
@@ -253,44 +254,39 @@ def test_acceptance_plan_and_one_use_ledger(monkeypatch,tmp_path):
         accept(*args,tmp_path/"second",factory=Probe)
 
 
-def test_finalize_and_rollback_manual_answer_gate(tmp_path):
-    from skill_routing.evaluation.regression import gate, pair_reports
+def test_finalize_and_rollback_manual_answer_gate(tmp_path,monkeypatch):
+    # Isolate manual gate; deterministic evidence reconstruction has separate tests.
     seal=seal_fixture()
     folder=tmp_path/"accept"
     folder.mkdir()
-    save(folder/"seal.json",seal)
-    cs=cases()
-    pair=pair_reports(report(cs,["n","n","q","NO_ROUTE"],seal["root_hash"]),
-                      report(cs,["q","n","q","NO_ROUTE"],seal["candidate_hash"]),cs,["a"])
-    save(folder/"route-pair.json",pair)
     rid="a"*32
-    trace=folder/"full-candidate/runs"/rid
-    trace.mkdir(parents=True)
-    (trace/"trace.jsonl").write_text("fixture")
-    th=sha256((trace/"trace.jsonl").read_bytes()).hexdigest()
     answer_hash=digest("answer")
-    save(trace/"manifest.json",{"run_id":rid,"mode":"full","context":{"case_id":"a","candidate_hash":seal["candidate_hash"]},
-                                "answer":"answer","trace_sha256":th})
-    full={"candidate_hash":seal["candidate_hash"],"rows":[{"case_id":"a","run_id":rid,"answer_hash":answer_hash,"trace_hash":th,"passed":True}]}
-    full["full_hash"]=digest(full)
-    save(folder/"full-candidate/full.json",full)
-    acceptance={"seal_hash":seal["seal_hash"],"status":"pending_human_answer_review","full_hash":full["full_hash"],
-                "route_pair_hash":digest(pair),"route_gate":gate(pair,"full")}
-    acceptance["acceptance_hash"]=digest(acceptance)
-    save(folder/"acceptance.json",acceptance)
-    review={"acceptance_hash":acceptance["acceptance_hash"],"reviewer":"fixture reviewer","answers":[]}
+    full={"rows":[{"case_id":"a","run_id":rid,"answer_hash":answer_hash,"passed":True}]}
+    acceptance={"acceptance_hash":"fixture"}
+    monkeypatch.setattr("skill_routing.acceptance.pipeline.verify_acceptance",lambda *args:(acceptance,seal,full))
+    review={"acceptance_hash":"fixture","reviewer":"fixture reviewer","answers":[]}
     rp=tmp_path/"review.json"
     save(rp,review)
+    kwargs={"manifest_path":"unused","holdout_path":"unused","development":"unused","validation":"unused","catalog":None}
     with pytest.raises(ValueError,match="coverage"):
-        finalize(folder,rp,tmp_path/"missing")
+        finalize(folder,rp,tmp_path/"missing",**kwargs)
     review["answers"]=[{"run_id":rid,"answer_hash":answer_hash,"passed":False,"reason":"Incorrect answer"}]
     save(rp,review)
-    assert finalize(folder,rp,tmp_path/"rejected")["status"]=="rejected_answer_review"
+    assert finalize(folder,rp,tmp_path/"rejected",**kwargs)["status"]=="rejected_answer_review"
     review["answers"][0]["passed"]=True
     save(rp,review)
-    assert finalize(folder,rp,tmp_path/"release")["status"]=="release_eligible"
+    with pytest.raises(FileExistsError):
+        finalize(folder,rp,tmp_path/"retry",**kwargs)
+    other=tmp_path/"other-acceptance"
+    other.mkdir()
+    assert finalize(other,rp,tmp_path/"release",**kwargs)["status"]=="release_eligible"
     result=rollback_drill(tmp_path/"release/release.json",tmp_path/"rollback")
     assert result["to"]==seal["root_hash"] and result["deployment_status"]=="not_promoted"
-    (trace/"trace.jsonl").write_text("tampered")
-    with pytest.raises(ValueError,match="trace hash"):
-        finalize(folder,rp,tmp_path/"tampered")
+
+
+def test_execution_hash_binds_runtime_but_not_case_selection(fixture_bundle):
+    bundle,_,_=bundle_and_pack(fixture_bundle)
+    snapshot=bundle["snapshot"]
+    env=snapshot["environment"]
+    assert execution_hash(snapshot)==execution_hash({"environment":{**env,"dataset_hash":"different","case_ids":["other"],"selection_hash":"other"}})
+    assert execution_hash(snapshot)!=execution_hash({"environment":{**env,"runtime_hash":"different"}})

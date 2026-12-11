@@ -1,14 +1,19 @@
 """One-use holdout, complete business execution, and manual release readiness."""
-from hashlib import sha256
 from pathlib import Path
 
 from skill_routing.acceptance.holdout import assert_execution, load_holdout
+from skill_routing.acceptance.verify import verify_acceptance
 from skill_routing.diagnosis.bundle import read_json, require
 from skill_routing.domain.store import Store
 from skill_routing.evaluation.regression import gate, pair_reports
 from skill_routing.evaluation.regression_pipeline import _replay
 from skill_routing.harness.preflight import preflight
-from skill_routing.harness.snapshot import FrozenCatalog, create_snapshot, digest
+from skill_routing.harness.snapshot import (
+    FrozenCatalog,
+    create_snapshot,
+    digest,
+    execution_hash,
+)
 from skill_routing.memory.store import scope
 from skill_routing.optimizer.direction import verify_hash
 from skill_routing.optimizer.pipeline import write_json
@@ -19,7 +24,7 @@ from skill_routing.trajectory.recorder import Recorder
 
 def check_seal(seal):
     verify_hash(seal,"seal_hash")
-    require(seal["schema_version"]==1 and seal["status"]=="sealed_before_holdout","invalid seal")
+    require(seal["schema_version"]==2 and isinstance(seal.get("execution_hash"),str) and len(seal["execution_hash"])==64 and seal["status"]=="sealed_before_holdout","invalid seal")
     require(digest(seal["root_metadata"])==seal["root_hash"] and digest(seal["candidate_metadata"])==seal["candidate_hash"],"sealed metadata mismatch")
     require(seal["root_hash"]!=seal["candidate_hash"],"candidate equals root")
 
@@ -59,7 +64,7 @@ def accept(seal_path,manifest_path,holdout_path,development,validation,catalog,c
     require(Path(development).parent.name=="development" and Path(validation).parent.name=="validation","invalid source splits")
     hold,hh,_=load_holdout(seal,manifest_path,holdout_path,development,validation)
     snapshot=create_snapshot(catalog,config,hold,hh,3)
-    require(scope(snapshot)==seal["scope"],"sealed semantic environment drift")
+    require(scope(snapshot)==seal["scope"] and execution_hash(snapshot)==seal["execution_hash"],"sealed execution environment drift")
     baseline={m["name"]:m["description"] for m in snapshot["environment"]["skill_metadata"]}
     def overlay(metadata):
         require(set(metadata)==set(baseline),"sealed catalog mismatch")
@@ -118,35 +123,20 @@ def accept(seal_path,manifest_path,holdout_path,development,validation,catalog,c
     return result
 
 
-def finalize(acceptance_dir,review_file,output):
+def finalize(acceptance_dir,review_file,output,*,manifest_path,holdout_path,development,validation,catalog):
     directory=Path(acceptance_dir)
-    result=read_json(directory/"acceptance.json")
-    verify_hash(result,"acceptance_hash")
-    require(result["status"]=="pending_human_answer_review","machine acceptance required")
-    seal=read_json(directory/"seal.json")
-    check_seal(seal)
-    require(result["seal_hash"]==seal["seal_hash"],"acceptance seal mismatch")
-    full=read_json(directory/"full-candidate/full.json")
-    verify_hash(full,"full_hash")
-    require(full["full_hash"]==result["full_hash"] and full["candidate_hash"]==seal["candidate_hash"] and all(r["passed"] for r in full["rows"]),"full evidence mismatch")
-    pair=read_json(directory/"route-pair.json")
-    require(digest(pair)==result["route_pair_hash"] and gate(pair,"full")==result["route_gate"] and result["route_gate"]["status"]=="champion_eligible","route gate mismatch")
+    result,seal,full=verify_acceptance(directory,manifest_path,holdout_path,development,validation,catalog)
     review=read_json(review_file)
     require(review["acceptance_hash"]==result["acceptance_hash"] and review["reviewer"].strip(),"review provenance required")
     expected={r["run_id"]:r["answer_hash"] for r in full["rows"]}
     require(len(expected)==len(full["rows"]),"duplicate full run IDs")
-    for row in full["rows"]:
-        rid=row["run_id"]
-        require(isinstance(rid,str) and len(rid)==32 and all(c in "0123456789abcdef" for c in rid),"invalid full run ID")
-        folder=directory/"full-candidate/runs"/rid
-        manifest=read_json(folder/"manifest.json")
-        require(sha256((folder/"trace.jsonl").read_bytes()).hexdigest()==row["trace_hash"]==manifest["trace_sha256"],"full trace hash mismatch")
-        require(manifest["run_id"]==rid and manifest["mode"]=="full" and manifest["context"]["case_id"]==row["case_id"]
-                and manifest["context"]["candidate_hash"]==seal["candidate_hash"] and digest(manifest.get("answer"))==row["answer_hash"],"full manifest mismatch")
     rows=review["answers"]
     require(len(rows)==len(expected) and {r["run_id"]:r["answer_hash"] for r in rows}==expected,"answer review coverage mismatch")
     require(all(type(r["passed"]) is bool and isinstance(r["reason"],str) and r["reason"].strip() for r in rows),"explicit answer verdict and reason required")
     output=Path(output)
+    require(not output.exists(),"output already exists")
+    # One final decision per accepted experiment; rejected reviews cannot be replaced.
+    write_json(directory/"final-review.json",{"acceptance_hash":result["acceptance_hash"],"review_hash":digest(review)})
     output.mkdir(parents=True,exist_ok=False)
     passed=all(r["passed"] for r in rows)
     release={"schema_version":1,"acceptance_hash":result["acceptance_hash"],"review_hash":digest(review),

@@ -14,3 +14,5 @@ runs/
 .sealed-holdout/
 dist/
 build/
+
+configs/*.local.json

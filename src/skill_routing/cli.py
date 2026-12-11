@@ -12,6 +12,7 @@ from skill_routing.domain.store import Store
 from skill_routing.evaluation.baseline import baseline, load_cases
 from skill_routing.evaluation.regression_pipeline import ablate, regress
 from skill_routing.evaluation.replay import compare_modes, run_frozen
+from skill_routing.experiment import run_experiment
 from skill_routing.harness.preflight import preflight
 from skill_routing.harness.snapshot import (
     create_snapshot,
@@ -28,7 +29,7 @@ from skill_routing.runtime.agent import run_agent
 from skill_routing.runtime.provider import Config, DeepSeek
 from skill_routing.search.budget import Limits
 from skill_routing.search.pipeline import search
-from skill_routing.trajectory.recorder import Recorder
+from skill_routing.trajectory.recorder import Recorder, redact
 
 
 def main(argv=None):
@@ -164,12 +165,22 @@ def main(argv=None):
     finish.add_argument("--acceptance-dir",type=Path,required=True)
     finish.add_argument("--review",type=Path,required=True)
     finish.add_argument("--output",type=Path,required=True)
+    finish.add_argument("--manifest",type=Path,required=True)
+    finish.add_argument("--holdout",type=Path,required=True)
+    finish.add_argument("--dataset",default="datasets/development/cases.jsonl")
+    finish.add_argument("--validation-dataset",default="datasets/validation/cases.jsonl")
     rollback=sub.add_parser("rollback-drill")
     rollback.add_argument("--release",type=Path,required=True)
     rollback.add_argument("--output",type=Path,required=True)
+    experiment=sub.add_parser("experiment")
+    experiment.add_argument("--config",type=Path,required=True)
+    experiment.add_argument("--output",type=Path,required=True)
+    experiment.add_argument("--live",action="store_true")
     args=p.parse_args(argv)
     try:
-        if args.command in ("memory-list","memory-decide"):
+        if args.command=="experiment":
+            result=run_experiment(args.config,args.output,live=args.live)
+        elif args.command in ("memory-list","memory-decide"):
             memory=ExperienceStore(args.memory_db)
             try:
                 if args.command=="memory-decide":
@@ -178,7 +189,8 @@ def main(argv=None):
             finally:
                 memory.close()
         elif args.command=="finalize":
-            result=finalize(args.acceptance_dir,args.review,args.output)
+            result=finalize(args.acceptance_dir,args.review,args.output,manifest_path=args.manifest,holdout_path=args.holdout,
+                            development=args.dataset,validation=args.validation_dataset,catalog=Catalog(args.skills))
         elif args.command=="rollback-drill":
             result=rollback_drill(args.release,args.output)
         elif args.command=="compare-modes":
@@ -317,10 +329,11 @@ def main(argv=None):
                     result=baseline(provider,config,catalog,cases,digest,args.output or "artifacts/baseline-"+uuid.uuid4().hex,
                                     args.repeat,args.max_calls)
         print(json.dumps(result,ensure_ascii=False,indent=2))
-        return 2 if isinstance(result,dict) and (result.get("status") in ("INFRA_ERROR","BUDGET_LIMIT","partial","failed","INVALID_ARGUMENTS","STEP_LIMIT","INCOMPLETE_RESPONSE","projection_rejected","projection_review_failed","rejected_or_blocked","rejected_answer_review")) else 0
+        return 2 if isinstance(result,dict) and (result.get("status") in ("INFRA_ERROR","BUDGET_LIMIT","partial","failed","INVALID_ARGUMENTS","STEP_LIMIT","INCOMPLETE_RESPONSE","projection_rejected","projection_review_failed","rejected_or_blocked","rejected_answer_review","blocked")) else 0
     except Exception as exc:  # noqa: BLE001 - CLI boundary, fail closed
         # Configuration errors are printed, provider failures are captured in run traces.
-        print(f"{type(exc).__name__}: {exc}" if isinstance(exc,ValueError) else type(exc).__name__,file=sys.stderr)
+        # Never echo arbitrary SDK/validation text containing the configured key.
+        print(redact(f"{type(exc).__name__}: {exc}") if isinstance(exc,ValueError) else type(exc).__name__,file=sys.stderr)
         return 2
 
 if __name__=="__main__":
