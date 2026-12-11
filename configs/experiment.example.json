@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "development": "datasets/development/cases.jsonl",
+  "validation": "datasets/validation/cases.jsonl",
+  "skills": "skills",
+  "concurrency": 4,
+  "repeat": 3,
+  "max_clusters": 8,
+  "max_rewrites": 8,
+  "regression_calls": 20000,
+  "ablation_calls": 10000,
+  "search_calls_per_strategy": 30000,
+  "search_candidates": 8,
+  "total_calls": 100000,
+  "total_tokens": 4000000,
+  "total_seconds": 3600,
+  "total_cost_usd": 20,
+  "input_per_million": null,
+  "output_per_million": null,
+  "run_ablation": true
+}

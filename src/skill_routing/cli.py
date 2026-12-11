@@ -12,6 +12,7 @@ from skill_routing.domain.store import Store
 from skill_routing.evaluation.baseline import baseline, load_cases
 from skill_routing.evaluation.regression_pipeline import ablate, regress
 from skill_routing.evaluation.replay import compare_modes, run_frozen
+from skill_routing.experiment import run_experiment
 from skill_routing.harness.preflight import preflight
 from skill_routing.harness.snapshot import (
     create_snapshot,
@@ -171,9 +172,15 @@ def main(argv=None):
     rollback=sub.add_parser("rollback-drill")
     rollback.add_argument("--release",type=Path,required=True)
     rollback.add_argument("--output",type=Path,required=True)
+    experiment=sub.add_parser("experiment")
+    experiment.add_argument("--config",type=Path,required=True)
+    experiment.add_argument("--output",type=Path,required=True)
+    experiment.add_argument("--live",action="store_true")
     args=p.parse_args(argv)
     try:
-        if args.command in ("memory-list","memory-decide"):
+        if args.command=="experiment":
+            result=run_experiment(args.config,args.output,live=args.live)
+        elif args.command in ("memory-list","memory-decide"):
             memory=ExperienceStore(args.memory_db)
             try:
                 if args.command=="memory-decide":
@@ -322,7 +329,7 @@ def main(argv=None):
                     result=baseline(provider,config,catalog,cases,digest,args.output or "artifacts/baseline-"+uuid.uuid4().hex,
                                     args.repeat,args.max_calls)
         print(json.dumps(result,ensure_ascii=False,indent=2))
-        return 2 if isinstance(result,dict) and (result.get("status") in ("INFRA_ERROR","BUDGET_LIMIT","partial","failed","INVALID_ARGUMENTS","STEP_LIMIT","INCOMPLETE_RESPONSE","projection_rejected","projection_review_failed","rejected_or_blocked","rejected_answer_review")) else 0
+        return 2 if isinstance(result,dict) and (result.get("status") in ("INFRA_ERROR","BUDGET_LIMIT","partial","failed","INVALID_ARGUMENTS","STEP_LIMIT","INCOMPLETE_RESPONSE","projection_rejected","projection_review_failed","rejected_or_blocked","rejected_answer_review","blocked")) else 0
     except Exception as exc:  # noqa: BLE001 - CLI boundary, fail closed
         # Configuration errors are printed, provider failures are captured in run traces.
         # Never echo arbitrary SDK/validation text containing the configured key.

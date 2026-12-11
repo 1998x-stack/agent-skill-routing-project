@@ -27,6 +27,7 @@ jobs:
       - run: ruff check src tests scripts
       - run: pytest -q
       - run: |
+          routing experiment --config configs/experiment.example.json --output artifacts/ci-experiment-plan
           routing diagnose --help
           routing rewrite --help
           routing regress --help
