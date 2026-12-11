@@ -8,6 +8,7 @@ from pathlib import Path
 from skill_routing.diagnosis.pipeline import diagnose
 from skill_routing.domain.store import Store
 from skill_routing.evaluation.baseline import baseline, load_cases
+from skill_routing.evaluation.regression_pipeline import ablate, regress
 from skill_routing.evaluation.replay import compare_modes, run_frozen
 from skill_routing.harness.preflight import preflight
 from skill_routing.harness.snapshot import (
@@ -80,6 +81,20 @@ def main(argv=None):
     rewrite_cmd.add_argument("--output",type=Path,required=True)
     rewrite_cmd.add_argument("--max-candidates",type=int,default=8)
     rewrite_cmd.add_argument("--live",action="store_true",help="Generate and separately review candidates; default plan only")
+    for command in ("regress","ablate"):
+        cmd=sub.add_parser(command)
+        cmd.add_argument("--run-dir",type=Path,required=True)
+        cmd.add_argument("--diagnosis-dir",type=Path,required=True)
+        cmd.add_argument("--rewrite-dir",type=Path,required=True)
+        cmd.add_argument("--dataset",default="datasets/development/cases.jsonl")
+        cmd.add_argument("--output",type=Path,required=True)
+        cmd.add_argument("--concurrency",type=int,default=8)
+        cmd.add_argument("--max-calls",type=int,default=20000 if command=="regress" else 10000)
+        cmd.add_argument("--live",action="store_true",help="Run actual DeepSeek calls; default plan only")
+        if command=="regress":
+            cmd.add_argument("--max-candidates",type=int,default=8)
+        else:
+            cmd.add_argument("--joint-arm",required=True)
     args=p.parse_args(argv)
     try:
         if args.command=="compare-modes":
@@ -105,6 +120,16 @@ def main(argv=None):
             catalog=Catalog(args.skills)
             if args.command=="validate-catalog":
                 result={"skills":[catalog.read(n) for n in catalog.names()],"catalog_hash":catalog.fingerprint()}
+            elif args.command in ("regress","ablate"):
+                config=Config.from_env()
+                factory=(lambda:DeepSeek(config)) if args.live else None
+                options={"provider_factory":factory,"concurrency":args.concurrency,"max_calls":args.max_calls}
+                if args.command=="regress":
+                    result=regress(args.run_dir,args.diagnosis_dir,args.rewrite_dir,args.dataset,catalog,config,args.output,
+                                   max_candidates=args.max_candidates,**options)
+                else:
+                    result=ablate(args.run_dir,args.diagnosis_dir,args.rewrite_dir,args.dataset,catalog,config,args.output,
+                                  joint_arm=args.joint_arm,**options)
             elif args.command=="rewrite":
                 provider=DeepSeek(Config.from_env()) if args.live else None
                 try:
@@ -169,7 +194,7 @@ def main(argv=None):
                     result=baseline(provider,config,catalog,cases,digest,args.output or "artifacts/baseline-"+uuid.uuid4().hex,
                                     args.repeat,args.max_calls)
         print(json.dumps(result,ensure_ascii=False,indent=2))
-        return 2 if isinstance(result,dict) and (result.get("status") in ("INFRA_ERROR","BUDGET_LIMIT","partial","failed","INVALID_ARGUMENTS","STEP_LIMIT","INCOMPLETE_RESPONSE")) else 0
+        return 2 if isinstance(result,dict) and (result.get("status") in ("INFRA_ERROR","BUDGET_LIMIT","partial","failed","INVALID_ARGUMENTS","STEP_LIMIT","INCOMPLETE_RESPONSE","projection_rejected","projection_review_failed")) else 0
     except Exception as exc:  # noqa: BLE001 - CLI boundary, fail closed
         # Configuration errors are printed, provider failures are captured in run traces.
         print(f"{type(exc).__name__}: {exc}" if isinstance(exc,ValueError) else type(exc).__name__,file=sys.stderr)
